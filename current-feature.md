@@ -1,38 +1,41 @@
-# Feature 06 — Deploy
+# Feature 07 — GitHub login
 
 ## Goal
-ireally.dev is live over HTTPS on one DigitalOcean Droplet, and a single command ships a new version.
+A developer can sign in with GitHub on the website; the API knows who is calling through its own JWTs.
+
+## Owner prerequisite (before starting)
+Create two GitHub OAuth Apps (Settings → Developer settings → OAuth Apps) and put each app's
+client id and secret in the matching env file:
+- Development — callback `http://localhost:8000/api/v1/auth/github/callback` → `.env`
+- Production — callback `https://ireally.dev/api/v1/auth/github/callback` → `deploy/.env.prod` on the Droplet
 
 ## Scope
-Images
-- `backend/Dockerfile`: Python 3.12 slim, dependencies installed with uv from the lockfile (no dev group), runs as a non-root user, starts uvicorn on port 8000 without `--reload`.
-- `web/Dockerfile`: multi-stage — Node builds the static site (`VITE_API_URL=/api/v1`, same origin), then a Caddy image serves `dist/` and holds the `Caddyfile`.
-- `.dockerignore` files so `.venv`, `node_modules`, `.env` and git history stay out of the images.
+Backend (`backend/`)
+- Settings: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `JWT_SECRET` (all required), added to `.env.example`, `deploy/.env.prod.example`, `deploy/docker-compose.prod.yml` and the `prod-local` target. New dependency: `pyjwt`.
+- `GET /api/v1/auth/github/login` — redirects to GitHub's authorize page (scope `read:user`) with a random `state`, also stored in a short-lived HttpOnly cookie.
+- `GET /api/v1/auth/github/callback` — rejects a missing or mismatched `state`; exchanges the code; fetches the GitHub profile; finds the user by `github_id` or creates one (username, display name, avatar). A user created earlier by the CLI (no `github_id`) with the same username is linked instead of duplicated, which is how the owner claims the existing channel. Profile fields are refreshed on every login. Then sets the refresh cookie and redirects to `WEB_ORIGIN`.
+- Tokens (`app/services/tokens.py`): access JWT, 15 minutes, sent as `Authorization: Bearer`; refresh JWT, 30 days, in an HttpOnly, SameSite=Lax cookie limited to the `/api/v1/auth` path (and Secure when `WEB_ORIGIN` is https). The two token types are not interchangeable.
+- `POST /api/v1/auth/refresh` — reads the refresh cookie, returns `{"access_token": ...}`; 401 without a valid cookie.
+- `POST /api/v1/auth/logout` — clears the refresh cookie.
+- `GET /api/v1/me` — the signed-in user (id, username, display name, avatar, is_admin, and their channel's slug if they have one); 401 otherwise.
+- Dependencies `current_user` (401 if missing or invalid) and `optional_user` for later features.
+- `POST /videos/{id}/view` uses the user id as the viewer identity when signed in (the plan's "user id" case); anonymous viewers keep the salted hash.
+- Tests with GitHub's two HTTP calls mocked: new user, returning user, CLI-user linking, bad state, refresh, logout, `/me` with a valid / expired / missing / wrong-type token, and signed-in view dedupe.
 
-Production stack (`deploy/`)
-- `deploy/docker-compose.prod.yml`: `caddy` (ports 80 and 443, volumes for certificates), `api`, `db` (Postgres 16, named volume, **no published port**). All `restart: unless-stopped`. `api` waits for a healthy `db`.
-- `deploy/Caddyfile`: `ireally.dev` with automatic HTTPS; `www.ireally.dev` redirects to it; `/api/*` is proxied to `api:8000`; everything else serves the static site with a fallback to `index.html` so React Router paths like `/watch/3` work on reload; gzip/zstd on; long cache headers for hashed `/assets/*`.
-- The site address comes from a `SITE_ADDRESS` variable, so the same stack runs locally as `localhost`.
-- `deploy/.env.prod.example`: `POSTGRES_PASSWORD`, `DATABASE_URL`, `WEB_ORIGIN=https://ireally.dev`, `VIEW_HASH_SALT`, `TRUSTED_PROXY=true`, `SITE_ADDRESS`. The real `.env.prod` lives only on the Droplet and is never committed.
-- Migrations run (`alembic upgrade head`) every time the stack is deployed, before the API serves traffic.
+Web (`web/`)
+- `src/api/auth.ts` and client changes: keep the access token in memory only; on page load try `refresh` once; when a request gets 401, refresh once and retry; requests to the auth routes send cookies.
+- Header: "Sign in with GitHub" (a link to the login route) when signed out; avatar, username and "Sign out" when signed in.
+- A `useCurrentUser` hook for later features.
 
-Scripts and docs
-- `deploy/deploy.sh <ssh-host>`: over SSH, pull the latest `main`, build the images, run migrations, restart the stack, then check `https://ireally.dev/api/v1/health` and fail loudly if it is not ok.
-- `deploy/backup.sh`: `pg_dump` from the `db` container to a dated, compressed file; documented with a cron example.
-- `docs/deploy.md`, written as a checklist the owner follows once:
-  - Create the Droplet (Ubuntu LTS, smallest size that fits), add an SSH key, create a non-root user, enable the firewall for ports 22, 80 and 443 only, install Docker.
-  - Namecheap: `A` records for `@` and `www` pointing at the Droplet IP; how to confirm they have propagated before starting Caddy (certificates fail otherwise).
-  - Clone the repo, create `.env.prod`, first deploy, and add the first channel and videos with the CLI inside the `api` container.
-  - How to deploy an update, read logs, take and restore a backup, and roll back to the previous commit.
-- `Makefile`: `prod-local` target that runs the production stack on this machine with `SITE_ADDRESS=localhost`.
-- README links to `docs/deploy.md`.
+Docs
+- `docs/deploy.md`: the OAuth App step and the three new variables.
 
 ## Out of scope
-CI/CD pipelines, a container registry, zero-downtime deploys, monitoring and alerting, automated off-site backups, CDN, staging environment, more than one server.
+Likes, subscriptions, studio, admin pages, email, other login providers, refresh-token rotation or a server-side revocation list, the mobile login flow.
 
 ## Acceptance checks
-- `make prod-local` builds and starts the full stack; `https://localhost/api/v1/health` returns ok (Caddy's local certificate), the home page loads, and reloading `/watch/1` does not 404.
-- In that stack Postgres is not reachable from the host, the API container runs as a non-root user, and a view recorded through Caddy is attributed to the client address, not Caddy's.
-- Restarting the stack keeps the data; `deploy/backup.sh` produces a dump that restores into an empty database.
-- `make test` and `make lint` still pass.
-- Owner, following `docs/deploy.md`: `https://ireally.dev` shows the feed with a valid certificate, `http://` and `www.` redirect to it, and `deploy/deploy.sh` ships a change.
+- Signing in locally with a real GitHub account returns to the site signed in (avatar and username in the header); a page reload keeps the session; "Sign out" ends it and a reload stays signed out.
+- A first login as the GitHub user whose username matches the CLI-created owner results in one user row, now with `github_id`, still owning the channel.
+- `curl /api/v1/me` returns 401 without a token and the user with one; a tampered token is rejected.
+- Opening the callback URL with a wrong `state` signs nobody in.
+- `make test`, `make lint` and `npm run build` pass; `make prod-local` still starts.
