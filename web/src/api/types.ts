@@ -53,3 +53,9 @@ export type Page<T> = {
 }
 
 export type VideoSort = 'popular' | 'new'
+
+export type ViewResult = {
+  view_count: number
+  /** False when this viewer already counted in the last 24 hours. */
+  counted: boolean
+}

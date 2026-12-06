@@ -1,32 +1,38 @@
-# Feature 05 — View counting
+# Feature 06 — Deploy
 
 ## Goal
-A view is recorded when a visitor starts playing a video on iReally, at most once per viewer per video per 24 hours, and the counts shown on the site reflect it.
+ireally.dev is live over HTTPS on one DigitalOcean Droplet, and a single command ships a new version.
 
 ## Scope
-Backend (`backend/`)
-- `POST /api/v1/videos/{id}/view` — records a view and returns `{"view_count": <current count>, "counted": true|false}`. 404 for an unknown video or one from an unapproved channel.
-- `app/services/views.py`:
-  - `viewer_hash` = SHA-256 of a secret salt + client IP + User-Agent (there are no logged-in users yet; the plan's "user id" case arrives with feature 07).
-  - If a `video_views` row exists for this video and hash in the last 24 hours, do nothing (`counted: false`).
-  - Otherwise insert the `video_views` row and increment `videos.view_count` in the same transaction, using an atomic `UPDATE ... SET view_count = view_count + 1` (never read-then-write).
-  - Two simultaneous requests from the same viewer must not both count.
-- Client IP: taken from the connection; when `TRUSTED_PROXY=true`, from the first address in `X-Forwarded-For` instead (needed behind Caddy in feature 06). Off by default so the header cannot be spoofed in other setups.
-- New settings `VIEW_HASH_SALT` and `TRUSTED_PROXY`, added to `.env.example`.
-- Migration: index on `video_views (video_id, viewer_hash, created_at)` for the dedupe lookup.
-- Tests: first view counts; repeat within 24h does not; repeat after 24h does; different viewers both count; different videos count separately; unknown and unapproved videos are 404; the raw IP is never stored.
+Images
+- `backend/Dockerfile`: Python 3.12 slim, dependencies installed with uv from the lockfile (no dev group), runs as a non-root user, starts uvicorn on port 8000 without `--reload`.
+- `web/Dockerfile`: multi-stage — Node builds the static site (`VITE_API_URL=/api/v1`, same origin), then a Caddy image serves `dist/` and holds the `Caddyfile`.
+- `.dockerignore` files so `.venv`, `node_modules`, `.env` and git history stay out of the images.
 
-Web (`web/`)
-- `src/api/videos.ts`: `recordView(id)` (add a `post()` helper to `client.ts`).
-- Watch page: load the player through the YouTube IFrame Player API so playback start can be detected; call `recordView` once per page visit when the video first starts playing, then show the returned count.
-- A failed view request is ignored silently — it must never interrupt playback or show an error.
+Production stack (`deploy/`)
+- `deploy/docker-compose.prod.yml`: `caddy` (ports 80 and 443, volumes for certificates), `api`, `db` (Postgres 16, named volume, **no published port**). All `restart: unless-stopped`. `api` waits for a healthy `db`.
+- `deploy/Caddyfile`: `ireally.dev` with automatic HTTPS; `www.ireally.dev` redirects to it; `/api/*` is proxied to `api:8000`; everything else serves the static site with a fallback to `index.html` so React Router paths like `/watch/3` work on reload; gzip/zstd on; long cache headers for hashed `/assets/*`.
+- The site address comes from a `SITE_ADDRESS` variable, so the same stack runs locally as `localhost`.
+- `deploy/.env.prod.example`: `POSTGRES_PASSWORD`, `DATABASE_URL`, `WEB_ORIGIN=https://ireally.dev`, `VIEW_HASH_SALT`, `TRUSTED_PROXY=true`, `SITE_ADDRESS`. The real `.env.prod` lives only on the Droplet and is never committed.
+- Migrations run (`alembic upgrade head`) every time the stack is deployed, before the API serves traffic.
+
+Scripts and docs
+- `deploy/deploy.sh <ssh-host>`: over SSH, pull the latest `main`, build the images, run migrations, restart the stack, then check `https://ireally.dev/api/v1/health` and fail loudly if it is not ok.
+- `deploy/backup.sh`: `pg_dump` from the `db` container to a dated, compressed file; documented with a cron example.
+- `docs/deploy.md`, written as a checklist the owner follows once:
+  - Create the Droplet (Ubuntu LTS, smallest size that fits), add an SSH key, create a non-root user, enable the firewall for ports 22, 80 and 443 only, install Docker.
+  - Namecheap: `A` records for `@` and `www` pointing at the Droplet IP; how to confirm they have propagated before starting Caddy (certificates fail otherwise).
+  - Clone the repo, create `.env.prod`, first deploy, and add the first channel and videos with the CLI inside the `api` container.
+  - How to deploy an update, read logs, take and restore a backup, and roll back to the previous commit.
+- `Makefile`: `prod-local` target that runs the production stack on this machine with `SITE_ADDRESS=localhost`.
+- README links to `docs/deploy.md`.
 
 ## Out of scope
-Logged-in viewer identity, bot filtering, rate limiting, analytics or per-day charts, time-decayed ranking, cleaning up old `video_views` rows.
+CI/CD pipelines, a container registry, zero-downtime deploys, monitoring and alerting, automated off-site backups, CDN, staging environment, more than one server.
 
 ## Acceptance checks
-- Opening a watch page does not change the count; pressing play raises it by one and the page shows the new number.
-- Reloading and playing again within 24 hours does not raise it; a request with a different User-Agent does.
-- 20 parallel `POST /videos/{id}/view` requests from one viewer raise the count by exactly one.
-- The home feed's Popular order reflects the new counts.
-- `make test` and `make lint` pass; `npm run build` succeeds.
+- `make prod-local` builds and starts the full stack; `https://localhost/api/v1/health` returns ok (Caddy's local certificate), the home page loads, and reloading `/watch/1` does not 404.
+- In that stack Postgres is not reachable from the host, the API container runs as a non-root user, and a view recorded through Caddy is attributed to the client address, not Caddy's.
+- Restarting the stack keeps the data; `deploy/backup.sh` produces a dump that restores into an empty database.
+- `make test` and `make lint` still pass.
+- Owner, following `docs/deploy.md`: `https://ireally.dev` shows the feed with a valid certificate, `http://` and `www.` redirect to it, and `deploy/deploy.sh` ships a change.

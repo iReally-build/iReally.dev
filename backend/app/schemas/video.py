@@ -21,3 +21,9 @@ class VideoOut(OrmModel):
     published_at: datetime
     channel: ChannelSummary
     project: ProjectSummary | None
+
+
+class ViewResult(OrmModel):
+    view_count: int
+    # False when this viewer already counted in the last 24 hours.
+    counted: bool

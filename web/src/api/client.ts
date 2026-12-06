@@ -22,9 +22,18 @@ export async function get<T>(path: string, params: Params = {}): Promise<T> {
     if (value !== undefined) url.searchParams.set(key, String(value))
   }
 
-  const response = await fetch(url)
+  return send<T>('GET', path, url)
+}
+
+/** POST without a body (all we need so far). */
+export function post<T>(path: string): Promise<T> {
+  return send<T>('POST', path, new URL(`${API_URL}${path}`))
+}
+
+async function send<T>(method: string, path: string, url: URL): Promise<T> {
+  const response = await fetch(url, { method })
   if (!response.ok) {
-    throw new ApiError(response.status, `GET ${path} failed with status ${response.status}`)
+    throw new ApiError(response.status, `${method} ${path} failed with status ${response.status}`)
   }
   return response.json() as Promise<T>
 }

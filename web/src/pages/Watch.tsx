@@ -1,7 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import { getVideo } from '../api/videos'
+import type { Video } from '../api/types'
+import { getVideo, recordView } from '../api/videos'
 import { ErrorState, Loading } from '../components/States'
+import YouTubePlayer from '../components/YouTubePlayer'
 import { formatViews } from '../format'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -10,21 +13,35 @@ export default function Watch() {
   const query = useQuery({ queryKey: ['video', id], queryFn: () => getVideo(id) })
   useDocumentTitle(query.data?.title)
 
+  const queryClient = useQueryClient()
+  // Which video this page visit has already reported. Pausing and resuming
+  // fires "playing" again, but one visit should ask the API only once.
+  const reportedId = useRef<number | null>(null)
+
+  function handlePlay(video: Video) {
+    if (reportedId.current === video.id) return
+    reportedId.current = video.id
+    recordView(video.id)
+      .then((result) => {
+        // Put the fresh count into the cached video, which re-renders the page.
+        queryClient.setQueryData<Video>(['video', id], (cached) =>
+          cached && { ...cached, view_count: result.view_count },
+        )
+      })
+      // Counting is best-effort: a failure must never disturb playback.
+      .catch(() => {})
+  }
+
   if (query.isPending) return <Loading />
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />
 
   const video = query.data
   return (
     <article className="mx-auto max-w-4xl">
-      {/* youtube-nocookie.com is YouTube's privacy-enhanced embed: it sets
-          no tracking cookies until the visitor presses play. */}
-      <iframe
-        className="aspect-video w-full rounded-lg bg-black"
-        src={`https://www.youtube-nocookie.com/embed/${video.youtube_id}`}
+      <YouTubePlayer
+        youtubeId={video.youtube_id}
         title={video.title}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        referrerPolicy="strict-origin-when-cross-origin"
-        allowFullScreen
+        onPlay={() => handlePlay(video)}
       />
       <h1 className="mt-4 text-2xl font-bold">{video.title}</h1>
       <p className="mt-1 text-sm text-gray-600">{formatViews(video.view_count)}</p>
