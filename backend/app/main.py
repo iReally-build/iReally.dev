@@ -1,8 +1,10 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.routers import health
+from app.routers import channels, health, videos
+from app.services.errors import ConflictError, NotFoundError, ServiceError
 
 app = FastAPI(title="iReally.dev API")
 
@@ -19,4 +21,22 @@ app.add_middleware(
 # Every route lives under /api/v1; new routers get included here.
 api = APIRouter(prefix="/api/v1")
 api.include_router(health.router)
+api.include_router(videos.router)
+api.include_router(channels.router)
 app.include_router(api)
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(request: Request, error: ServiceError) -> JSONResponse:
+    """The one place where service errors become HTTP responses.
+
+    Services raise plain Python exceptions and know nothing about HTTP;
+    the body has the same shape as FastAPI's own errors: {"detail": ...}.
+    """
+    if isinstance(error, NotFoundError):
+        status = 404
+    elif isinstance(error, ConflictError):
+        status = 409
+    else:
+        status = 400
+    return JSONResponse(status_code=status, content={"detail": str(error)})

@@ -15,6 +15,14 @@ async def get_channel_by_slug(session: AsyncSession, slug: str) -> Channel:
     return channel
 
 
+async def get_public_channel(session: AsyncSession, slug: str) -> Channel:
+    """Like get_channel_by_slug, but unapproved channels do not exist publicly."""
+    channel = await get_channel_by_slug(session, slug)
+    if not channel.is_approved:
+        raise NotFoundError(f"No channel with slug '{slug}'")
+    return channel
+
+
 async def create_channel(session: AsyncSession, *, username: str, slug: str, name: str) -> Channel:
     """Create an approved channel, and its owner if the user does not exist yet."""
     if await session.scalar(select(Channel).where(Channel.slug == slug)):

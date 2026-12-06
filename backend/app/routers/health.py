@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter
 
-from app.db import get_session
+from app.routers.params import Session
 from app.schemas.health import Health
 from app.services.health import check_db
 
@@ -9,5 +8,5 @@ router = APIRouter()
 
 
 @router.get("/health")
-async def health(session: AsyncSession = Depends(get_session)) -> Health:
+async def health(session: Session) -> Health:
     return Health(status="ok", db=await check_db(session))

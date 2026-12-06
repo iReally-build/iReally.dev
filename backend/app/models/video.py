@@ -1,16 +1,23 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.channel import Channel
+from app.models.project import Project
 
 
 class Video(Base):
     __tablename__ = "videos"
-    # A channel cannot list the same YouTube video twice.
     __table_args__ = (
+        # A channel cannot list the same YouTube video twice.
         UniqueConstraint("channel_id", "youtube_id", name="uq_videos_channel_id_youtube_id"),
+        # One index per feed ordering, with id last as the tiebreak, so a page
+        # is read straight from the index instead of sorting every video.
+        Index("ix_videos_popular", "view_count", "published_at", "id"),
+        Index("ix_videos_new", "published_at", "id"),
+        Index("ix_videos_channel_new", "channel_id", "published_at", "id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -33,3 +40,8 @@ class Video(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # lazy="raise": async code cannot load these on first access, so a query
+    # that forgets to load them fails loudly instead of at some later await.
+    channel: Mapped[Channel] = relationship(lazy="raise")
+    project: Mapped[Project | None] = relationship(lazy="raise")

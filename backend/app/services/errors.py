@@ -11,3 +11,7 @@ class NotFoundError(ServiceError):
 
 class ConflictError(ServiceError):
     pass
+
+
+class BadRequestError(ServiceError):
+    pass
