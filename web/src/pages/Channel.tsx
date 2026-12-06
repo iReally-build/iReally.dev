@@ -2,10 +2,12 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { listChannelVideos } from '../api/channels'
 import PagedVideoGrid from '../components/PagedVideoGrid'
+import ShareButton from '../components/ShareButton'
 import { ErrorState, Loading } from '../components/States'
 import SubscribeButton from '../components/SubscribeButton'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { channelQueryOptions } from '../queryKeys'
+import { channelShareUrl } from '../share'
 
 export default function Channel() {
   const { slug = '' } = useParams()
@@ -42,6 +44,7 @@ export default function Channel() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h1 className="text-2xl font-bold">{channel.name}</h1>
             <SubscribeButton slug={channel.slug} />
+            <ShareButton title={channel.name} url={channelShareUrl(channel.slug)} />
           </div>
           {channel.bio && <p className="mt-1 max-w-2xl text-gray-700">{channel.bio}</p>}
         </div>

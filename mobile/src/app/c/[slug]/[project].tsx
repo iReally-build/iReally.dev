@@ -3,7 +3,9 @@ import { Link, Stack, useLocalSearchParams } from 'expo-router'
 import { Linking, StyleSheet, Text, View } from 'react-native'
 import { getProject } from '../../../api/channels'
 import { EmptyMessage, ErrorState, Loading } from '../../../components/ScreenState'
+import ShareButton from '../../../components/ShareButton'
 import VideoList from '../../../components/VideoList'
+import { projectShareUrl } from '../../../share'
 import { colors } from '../../../theme'
 
 /** A project: what it is, its links, and its videos in episode order. */
@@ -32,6 +34,12 @@ export default function Project() {
       <View style={styles.links}>
         <WebLink url={project.url} label="Website" />
         <WebLink url={project.repo_url} label="Source code" />
+      </View>
+      <View style={styles.share}>
+        <ShareButton
+          title={project.name}
+          url={projectShareUrl(project.channel.slug, project.slug)}
+        />
       </View>
     </View>
   )
@@ -73,4 +81,5 @@ const styles = StyleSheet.create({
   description: { marginTop: 8, fontSize: 14, lineHeight: 20, color: colors.text },
   links: { marginTop: 12, flexDirection: 'row', gap: 20 },
   link: { fontSize: 14, color: colors.link },
+  share: { marginTop: 12 },
 })

@@ -5,11 +5,13 @@ import type { VideoDetail } from '../api/types'
 import { getVideo, recordView } from '../api/videos'
 import EpisodeLinks from '../components/EpisodeLinks'
 import LikeButton from '../components/LikeButton'
+import ShareButton from '../components/ShareButton'
 import { ErrorState, Loading } from '../components/States'
 import SubscribeButton from '../components/SubscribeButton'
 import YouTubePlayer, { type YouTubePlayerHandle } from '../components/YouTubePlayer'
 import { formatTimestamp, formatViews } from '../format'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { videoShareUrl } from '../share'
 
 export default function Watch() {
   const { id = '' } = useParams()
@@ -72,7 +74,11 @@ export default function Watch() {
       <h1 className="mt-4 text-2xl font-bold">{video.title}</h1>
       <div className="mt-2 flex items-center justify-between gap-4">
         <p className="text-sm text-gray-600">{formatViews(video.view_count)}</p>
-        <LikeButton video={video} queryKey={['video', id]} />
+        {/* items-start: Like can grow an error line below it; Share stays put. */}
+        <div className="flex items-start gap-2">
+          <ShareButton title={video.title} url={videoShareUrl(video)} align="right" />
+          <LikeButton video={video} queryKey={['video', id]} />
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-200 pt-4">

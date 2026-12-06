@@ -71,11 +71,17 @@ sign-in, likes, subscriptions and the subscriptions feed.
    For the second, use your computer's own network address (`ipconfig getifaddr en0` on a
    Mac), keep phone and computer on the same Wi-Fi, and start the API so other devices may
    reach it: `make api API_HOST=0.0.0.0`.
-3. `make mobile`, then scan the QR code it prints (iPhone: with the Camera app; Android: inside
+3. Tell the app the website's address too, in `.env`. The Share button builds its links from
+   it, and is hidden without it:
+
+   ```sh
+   EXPO_PUBLIC_SITE_URL=https://ireally.dev
+   ```
+4. `make mobile`, then scan the QR code it prints (iPhone: with the Camera app; Android: inside
    Expo Go). In an iOS simulator or Android emulator, press `i` or `a` instead; there
    `localhost` works (the Android emulator needs `10.0.2.2` in place of `localhost`).
 
-The address is read when the app is bundled: after changing it, stop `make mobile` and start it
+Both addresses are read when the app is bundled: after changing one, stop `make mobile` and start it
 again.
 
 ### Signing in from the app

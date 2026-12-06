@@ -4,8 +4,10 @@ import { Image, StyleSheet, Text, View } from 'react-native'
 import { listChannelVideos } from '../../../api/channels'
 import PagedVideoList from '../../../components/PagedVideoList'
 import { ErrorState, Loading } from '../../../components/ScreenState'
+import ShareButton from '../../../components/ShareButton'
 import SubscribeButton from '../../../components/SubscribeButton'
 import { channelQueryOptions } from '../../../queryClient'
+import { channelShareUrl } from '../../../share'
 import { colors } from '../../../theme'
 
 /** A channel: who it is, and its videos, newest first. */
@@ -40,6 +42,7 @@ export default function Channel() {
         {channel.bio && <Text style={styles.bio}>{channel.bio}</Text>}
         <View style={styles.subscribe}>
           <SubscribeButton slug={channel.slug} />
+          <ShareButton title={channel.name} url={channelShareUrl(channel.slug)} />
         </View>
       </View>
     </View>
@@ -61,6 +64,6 @@ const styles = StyleSheet.create({
   // flex: 1 lets long text wrap instead of running off the screen.
   about: { flex: 1 },
   name: { fontSize: 20, fontWeight: '700', color: colors.text },
-  subscribe: { marginTop: 10 },
+  subscribe: { marginTop: 10, gap: 10 },
   bio: { marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.text },
 })

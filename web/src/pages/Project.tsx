@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { getProject } from '../api/channels'
+import ShareButton from '../components/ShareButton'
 import { ErrorState, Loading } from '../components/States'
 import VideoGrid from '../components/VideoGrid'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { projectShareUrl } from '../share'
 
 export default function Project() {
   const { slug = '', project: projectSlug = '' } = useParams()
@@ -27,7 +29,13 @@ export default function Project() {
             {project.channel.name}
           </Link>
         </p>
-        <h1 className="mt-1 text-2xl font-bold">{project.name}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-bold">{project.name}</h1>
+          <ShareButton
+            title={project.name}
+            url={projectShareUrl(project.channel.slug, project.slug)}
+          />
+        </div>
         {project.description && (
           <p className="mt-2 max-w-2xl whitespace-pre-line text-gray-700">{project.description}</p>
         )}

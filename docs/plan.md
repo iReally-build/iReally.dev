@@ -83,7 +83,7 @@ Milestone D — Mobile
 
 Milestone E — Sharing
 - [x] 16 Highlight: creator sets the best moment of a video in Studio; `?from=highlight` links start there; "Jump to the highlight" / "Watch from the beginning" on the watch page (web and app)
-- [ ] 17 Share button on video, project and channel pages: text message, email, LinkedIn, copy link; video shares use the highlight link (web and app)
+- [x] 17 Share button on video, project and channel pages: text message, email, LinkedIn, copy link; video shares use the highlight link (web and app)
 - [ ] 18 Ship Card: projects gain tagline, stack, building/shipped status; project page shows them above the episode timeline; "Mark as shipped" in Studio; project link preview uses the tagline
 - [ ] 19 Ship announcement: after adding a video or marking a project shipped, Studio offers ready-to-send text for a text message, an email and a LinkedIn post
 - [ ] 20 Reactions without an account: one tap plus optional note on video and project pages, rate limit, reaction inbox in Studio

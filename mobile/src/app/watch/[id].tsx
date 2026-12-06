@@ -8,8 +8,10 @@ import { getVideo, recordView } from '../../api/videos'
 import EpisodeLinks from '../../components/EpisodeLinks'
 import LikeButton from '../../components/LikeButton'
 import { ErrorState, Loading } from '../../components/ScreenState'
+import ShareButton from '../../components/ShareButton'
 import SubscribeButton from '../../components/SubscribeButton'
 import { formatTimestamp, formatViews } from '../../format'
+import { videoShareUrl } from '../../share'
 import { colors } from '../../theme'
 
 /** One video: the player and what is known about the video. */
@@ -98,7 +100,10 @@ export default function Watch() {
         <Text style={styles.title}>{video.title}</Text>
         <View style={styles.countsRow}>
           <Text style={styles.counts}>{formatViews(video.view_count)}</Text>
-          <LikeButton video={video} queryKey={['video', id]} />
+          <View style={styles.actions}>
+            <ShareButton title={video.title} url={videoShareUrl(video)} />
+            <LikeButton video={video} queryKey={['video', id]} />
+          </View>
         </View>
 
         <View style={styles.source}>
@@ -145,6 +150,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   counts: { fontSize: 14, color: colors.muted },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   source: {
     marginTop: 16,
     paddingTop: 16,
