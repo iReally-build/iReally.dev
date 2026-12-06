@@ -28,6 +28,12 @@ export default function AccountMenu() {
     } finally {
       // Whatever happened, show the signed-out state straight away.
       queryClient.setQueryData(CURRENT_USER_KEY, null)
+      // Videos were fetched as the signed-in user (liked_by_me); load them
+      // again as a visitor. Signing in needs no such step: it is a full
+      // page load, so everything is fetched fresh.
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== CURRENT_USER_KEY[0],
+      })
     }
   }
 

@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import type { Video } from '../api/types'
 import { getVideo, recordView } from '../api/videos'
+import LikeButton from '../components/LikeButton'
 import { ErrorState, Loading } from '../components/States'
 import YouTubePlayer from '../components/YouTubePlayer'
 import { formatViews } from '../format'
@@ -44,7 +45,10 @@ export default function Watch() {
         onPlay={() => handlePlay(video)}
       />
       <h1 className="mt-4 text-2xl font-bold">{video.title}</h1>
-      <p className="mt-1 text-sm text-gray-600">{formatViews(video.view_count)}</p>
+      <div className="mt-2 flex items-center justify-between gap-4">
+        <p className="text-sm text-gray-600">{formatViews(video.view_count)}</p>
+        <LikeButton video={video} queryKey={['video', id]} />
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-200 pt-4">
         <Link to={`/c/${video.channel.slug}`} className="font-semibold hover:underline">

@@ -1,4 +1,4 @@
-import { apiUrl, clearAccessToken, get, hasAccessToken, post, refreshAccessToken } from './client'
+import { apiUrl, clearAccessToken, get, hasAccessToken, post, restoreSession } from './client'
 import type { CurrentUser } from './types'
 
 /** Where "Sign in with GitHub" points. A normal link, not a fetch: the
@@ -6,9 +6,10 @@ import type { CurrentUser } from './types'
 export const loginUrl = apiUrl('/auth/github/login').toString()
 
 /** The signed-in user, or null for a visitor. On a fresh page load this is
- *  where the refresh cookie gets turned into an access token. */
+ *  waits for the refresh cookie to be turned into an access token. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  if (!hasAccessToken() && !(await refreshAccessToken())) return null
+  await restoreSession()
+  if (!hasAccessToken()) return null
   return get<CurrentUser>('/me')
 }
 

@@ -41,6 +41,10 @@ class Video(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    # Not a database column: whether the user making the current request
+    # likes this video. services/likes.py fills it in for signed-in users.
+    liked_by_me = False
+
     # lazy="raise": async code cannot load these on first access, so a query
     # that forgets to load them fails loudly instead of at some later await.
     channel: Mapped[Channel] = relationship(lazy="raise")

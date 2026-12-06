@@ -24,9 +24,18 @@ export function get<T>(path: string, params: Params = {}): Promise<T> {
   return send<T>('GET', path, url)
 }
 
-/** POST without a body (all we need so far). */
+// None of these send a body: so far the URL says everything.
 export function post<T>(path: string): Promise<T> {
   return send<T>('POST', path, apiUrl(path))
+}
+
+export function put<T>(path: string): Promise<T> {
+  return send<T>('PUT', path, apiUrl(path))
+}
+
+/** DELETE ("delete" is a reserved word in JavaScript, hence the short name). */
+export function del<T>(path: string): Promise<T> {
+  return send<T>('DELETE', path, apiUrl(path))
 }
 
 /** In production VITE_API_URL is the relative "/api/v1" (same origin), so
@@ -50,6 +59,15 @@ export function isNotFound(error: unknown): boolean {
 
 let accessToken: string | null = null
 let refreshing: Promise<boolean> | null = null
+let sessionRestored: Promise<boolean> | null = null
+
+/** On a fresh page load, try once to sign back in with the refresh cookie.
+ *  Every API call waits for this, so the first requests of a signed-in
+ *  visitor already carry their token (and get their own liked_by_me). */
+export function restoreSession(): Promise<boolean> {
+  sessionRestored ??= refreshAccessToken()
+  return sessionRestored
+}
 
 /** Ask the API for a new access token using the refresh cookie.
  *  Resolves to whether we are signed in afterwards. */
@@ -79,6 +97,7 @@ export function clearAccessToken(): void {
 }
 
 async function send<T>(method: string, path: string, url: URL): Promise<T> {
+  if (!isAuthRoute(path)) await restoreSession()
   try {
     return await sendOnce<T>(method, path, url)
   } catch (error) {

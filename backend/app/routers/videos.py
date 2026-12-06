@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Request
 
 from app.config import settings
-from app.routers.params import Cursor, Id, Limit, OptionalUser, Session
+from app.routers.params import CurrentUser, Cursor, Id, Limit, OptionalUser, Session
 from app.schemas.common import Page
-from app.schemas.video import VideoOut, ViewResult
-from app.services import videos, views
+from app.schemas.video import LikeResult, VideoOut, ViewResult
+from app.services import likes, videos, views
 from app.services.videos import VideoSort
 
 router = APIRouter(prefix="/videos", tags=["videos"])
@@ -12,15 +12,38 @@ router = APIRouter(prefix="/videos", tags=["videos"])
 
 @router.get("", response_model=Page[VideoOut])
 async def list_videos(
-    session: Session, sort: VideoSort = "popular", cursor: Cursor = None, limit: Limit = 24
+    session: Session,
+    user: OptionalUser,
+    sort: VideoSort = "popular",
+    cursor: Cursor = None,
+    limit: Limit = 24,
 ):
     items, next_cursor = await videos.list_videos(session, sort=sort, cursor=cursor, limit=limit)
+    await likes.mark_liked(session, user, items)
     return {"items": items, "next_cursor": next_cursor}
 
 
 @router.get("/{video_id}", response_model=VideoOut)
-async def get_video(session: Session, video_id: Id):
-    return await videos.get_video(session, video_id)
+async def get_video(session: Session, user: OptionalUser, video_id: Id):
+    video = await videos.get_video(session, video_id)
+    await likes.mark_liked(session, user, [video])
+    return video
+
+
+# PUT and DELETE rather than one POST "toggle": each says what the result
+# should be, so repeating a request (double click, retry) is harmless.
+@router.put("/{video_id}/like", response_model=LikeResult)
+async def like_video(session: Session, user: CurrentUser, video_id: Id):
+    like_count, liked = await likes.like_video(session, user.id, video_id)
+    await session.commit()
+    return {"like_count": like_count, "liked": liked}
+
+
+@router.delete("/{video_id}/like", response_model=LikeResult)
+async def unlike_video(session: Session, user: CurrentUser, video_id: Id):
+    like_count, liked = await likes.unlike_video(session, user.id, video_id)
+    await session.commit()
+    return {"like_count": like_count, "liked": liked}
 
 
 @router.post("/{video_id}/view", response_model=ViewResult)

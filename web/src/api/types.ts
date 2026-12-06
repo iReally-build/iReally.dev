@@ -26,6 +26,8 @@ export type Video = {
   episode_number: number | null
   view_count: number
   like_count: number
+  /** Always false when nobody is signed in. */
+  liked_by_me: boolean
   published_at: string
   channel: ChannelSummary
   project: ProjectSummary | null
@@ -68,4 +70,9 @@ export type CurrentUser = {
   is_admin: boolean
   /** Slug of the channel this user owns, if any. */
   channel_slug: string | null
+}
+
+export type LikeResult = {
+  like_count: number
+  liked: boolean
 }
