@@ -1,13 +1,15 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { getChannel, listChannelVideos } from '../api/channels'
+import { listChannelVideos } from '../api/channels'
 import PagedVideoGrid from '../components/PagedVideoGrid'
 import { ErrorState, Loading } from '../components/States'
+import SubscribeButton from '../components/SubscribeButton'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { channelQueryOptions } from '../queryKeys'
 
 export default function Channel() {
   const { slug = '' } = useParams()
-  const channelQuery = useQuery({ queryKey: ['channel', slug], queryFn: () => getChannel(slug) })
+  const channelQuery = useQuery(channelQueryOptions(slug))
   const videos = useInfiniteQuery({
     queryKey: ['channel', slug, 'videos'],
     queryFn: ({ pageParam }) => listChannelVideos(slug, pageParam),
@@ -37,7 +39,10 @@ export default function Channel() {
           </div>
         )}
         <div>
-          <h1 className="text-2xl font-bold">{channel.name}</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="text-2xl font-bold">{channel.name}</h1>
+            <SubscribeButton slug={channel.slug} />
+          </div>
           {channel.bio && <p className="mt-1 max-w-2xl text-gray-700">{channel.bio}</p>}
         </div>
       </header>

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { loginUrl, logout } from '../api/auth'
 import { CURRENT_USER_KEY, useCurrentUser } from '../hooks/useCurrentUser'
+import { PRIVATE_QUERY_KEYS } from '../queryKeys'
 
 /** The right side of the header: a sign-in link, or who is signed in. */
 export default function AccountMenu() {
@@ -28,6 +29,8 @@ export default function AccountMenu() {
     } finally {
       // Whatever happened, show the signed-out state straight away.
       queryClient.setQueryData(CURRENT_USER_KEY, null)
+      // Forget data that belongs to the account (feed, subscriptions).
+      for (const queryKey of PRIVATE_QUERY_KEYS) queryClient.removeQueries({ queryKey })
       // Videos were fetched as the signed-in user (liked_by_me); load them
       // again as a visitor. Signing in needs no such step: it is a full
       // page load, so everything is fetched fresh.

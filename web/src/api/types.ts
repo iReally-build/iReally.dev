@@ -9,6 +9,8 @@ export type ChannelSummary = {
 export type Channel = ChannelSummary & {
   bio: string | null
   subscriber_count: number
+  /** Always false when nobody is signed in. */
+  subscribed_by_me: boolean
   created_at: string
 }
 
@@ -75,4 +77,9 @@ export type CurrentUser = {
 export type LikeResult = {
   like_count: number
   liked: boolean
+}
+
+export type SubscriptionResult = {
+  subscriber_count: number
+  subscribed: boolean
 }

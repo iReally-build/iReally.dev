@@ -20,3 +20,7 @@ class Channel(Base):
     is_approved: Mapped[bool] = mapped_column(default=False, server_default="false")
     subscriber_count: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # Not a database column: whether the user making the current request
+    # subscribes to this channel. services/subscriptions.py fills it in.
+    subscribed_by_me = False

@@ -5,7 +5,7 @@ from sqlalchemy import Select, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload
 
-from app.models import Channel, Video
+from app.models import Channel, Subscription, Video
 from app.services import youtube
 from app.services.channels import get_channel_by_slug
 from app.services.cursors import decode_cursor, encode_cursor
@@ -44,12 +44,22 @@ async def list_videos(
     cursor: str | None = None,
     limit: int = 24,
     channel_id: int | None = None,
+    subscriber_id: int | None = None,
 ) -> tuple[list[Video], str | None]:
-    """Return one page of public videos and the cursor for the next page."""
+    """Return one page of public videos and the cursor for the next page.
+
+    channel_id limits the list to one channel; subscriber_id limits it to
+    the channels that user subscribes to (their feed).
+    """
     columns, types = SORTS[sort]
     query = public_videos().order_by(*(column.desc() for column in columns))
     if channel_id is not None:
         query = query.where(Video.channel_id == channel_id)
+    if subscriber_id is not None:
+        subscribed_channels = select(Subscription.channel_id).where(
+            Subscription.user_id == subscriber_id
+        )
+        query = query.where(Video.channel_id.in_(subscribed_channels))
     if cursor:
         # Row comparison: (a, b, id) < (x, y, z) means "sorts after the last
         # row of the previous page" when everything is descending.

@@ -5,11 +5,12 @@ import VideoGrid from './VideoGrid'
 
 type PagedVideoGridProps = {
   query: UseInfiniteQueryResult<InfiniteData<Page<Video>>>
+  emptyMessage?: string
 }
 
 /** A grid fed by a paged query, with a "Load more" button while the API
  *  says there is another page. Used by the home feed and channel pages. */
-export default function PagedVideoGrid({ query }: PagedVideoGridProps) {
+export default function PagedVideoGrid({ query, emptyMessage }: PagedVideoGridProps) {
   if (query.isPending) return <Loading />
   if (query.isError && !query.data) {
     return <ErrorState error={query.error} onRetry={() => query.refetch()} />
@@ -19,7 +20,7 @@ export default function PagedVideoGrid({ query }: PagedVideoGridProps) {
   const videos = query.data.pages.flatMap((page) => page.items)
   return (
     <>
-      <VideoGrid videos={videos} />
+      <VideoGrid videos={videos} emptyMessage={emptyMessage} />
       {query.isFetchNextPageError && (
         <p className="mt-6 text-center text-red-700" role="alert">
           Could not load more videos.

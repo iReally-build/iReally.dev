@@ -14,4 +14,11 @@ class ChannelSummary(OrmModel):
 class ChannelOut(ChannelSummary):
     bio: str | None
     subscriber_count: int
+    # Always false for requests that are not signed in.
+    subscribed_by_me: bool
     created_at: datetime
+
+
+class SubscriptionResult(OrmModel):
+    subscriber_count: int
+    subscribed: bool

@@ -5,6 +5,7 @@ import type { Video } from '../api/types'
 import { getVideo, recordView } from '../api/videos'
 import LikeButton from '../components/LikeButton'
 import { ErrorState, Loading } from '../components/States'
+import SubscribeButton from '../components/SubscribeButton'
 import YouTubePlayer from '../components/YouTubePlayer'
 import { formatViews } from '../format'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -54,6 +55,7 @@ export default function Watch() {
         <Link to={`/c/${video.channel.slug}`} className="font-semibold hover:underline">
           {video.channel.name}
         </Link>
+        <SubscribeButton slug={video.channel.slug} />
         {video.project && (
           <p className="text-sm text-gray-700">
             <Link

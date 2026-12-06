@@ -63,7 +63,7 @@ Milestone A — Dane's videos live at ireally.dev (no logins yet)
 Milestone B — Accounts and engagement
 - [x] 07 GitHub login, JWT, `/me`, web sign-in
 - [x] 08 Likes
-- [ ] 09 Subscriptions + subscriptions feed
+- [x] 09 Subscriptions + subscriptions feed
 
 Milestone C — Other developers
 - [ ] 10 Studio: create channel, manage projects, add/edit/remove videos

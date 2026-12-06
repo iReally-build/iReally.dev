@@ -1,33 +1,36 @@
-# Feature 09 — Subscriptions
+# Feature 10 — Studio
 
 ## Goal
-A signed-in user can subscribe to channels and see a feed of new videos from the channels they follow.
+A signed-in developer can create their channel and manage its projects and videos from the website, without the CLI.
 
 ## Scope
-Backend (`backend/`)
-- `PUT /api/v1/channels/{slug}/subscription` and `DELETE /api/v1/channels/{slug}/subscription` — both require sign-in (401 otherwise), both are idempotent, and both return `{"subscriber_count": <current>, "subscribed": true|false}`. 404 for an unknown or unapproved channel.
-- `app/services/subscriptions.py`: insert or delete the `subscriptions` row and change `channels.subscriber_count` in the same transaction with an atomic update, only when a row was really inserted or deleted (same pattern as likes). Simultaneous requests from one user must not double-count.
-- Subscribing to your own channel is allowed.
-- `GET /api/v1/channels/{slug}` gains `subscribed_by_me` (boolean, `false` for anonymous requests).
-- `GET /api/v1/me/feed?cursor=&limit=` — requires sign-in; videos from the channels the user subscribes to, newest first, with the same page shape, cursor rules and `liked_by_me` as the other video lists. Only approved channels. An empty page (not an error) when the user follows nobody.
-- `GET /api/v1/me/subscriptions` — the channels the user subscribes to (slug, name, avatar), ordered by name.
-- Migration: index on `subscriptions (channel_id)` if the feed and count queries need one beyond the primary key.
-- Tests: subscribe, unsubscribe, idempotency both ways, two users, 401s, 404s, `subscribed_by_me` for signed-in and anonymous requests, feed contents and order, feed paging without duplicates or gaps, feed excluding unsubscribed and unapproved channels, and the count never going below zero.
+Backend (`backend/`) — all routes require sign-in and act only on the caller's own channel
+- `GET /api/v1/me/channel` — the caller's channel including `is_approved` (404 if they have none), so the Studio can show a pending channel that the public routes hide.
+- `POST /api/v1/me/channel` — create it (`slug`, `name`, optional `bio`, `avatar_url`). One channel per user (409 for a second). New channels start with `is_approved = false`; they and their videos stay hidden from every public route until an admin approves them (feature 11). The CLI keeps creating approved channels.
+- `PATCH /api/v1/me/channel` — change `name`, `bio`, `avatar_url`. The slug cannot be changed (links would break).
+- `GET /api/v1/me/projects`, `POST /api/v1/me/projects`, `PATCH /api/v1/me/projects/{slug}`, `DELETE /api/v1/me/projects/{slug}` — deleting a project keeps its videos and clears their project link.
+- `GET /api/v1/me/videos?cursor=&limit=` (newest first, including videos of an unapproved channel), `POST /api/v1/me/videos` (`url`, optional `project_slug`, `episode_number`, `description`; title and thumbnail from oEmbed as the CLI does), `PATCH /api/v1/me/videos/{id}` (`title`, `description`, `project_slug`, `episode_number`), `DELETE /api/v1/me/videos/{id}`.
+- Validation in Pydantic request models: slugs are 3–40 characters of lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not a reserved word (`api`, `admin`, `studio`, `subscriptions`, `watch`, `c`, `me`); names 1–80 characters; descriptions and bios up to 2,000; URLs must be `http(s)`; episode numbers 1–9999.
+- Acting on another user's project or video is a 404, never a 403 that confirms it exists.
+- Existing service functions are reused; the CLI keeps working.
+- Tests: every route's happy path; 401 signed out; 404 for other users' things; 409 for duplicate slugs, a second channel and a duplicate video; validation failures; unapproved content visible in `/me/*` but hidden publicly; project delete keeping videos.
 
 Web (`web/`)
-- `src/api/channels.ts`: `subscribe(slug)`, `unsubscribe(slug)`; `src/api/me.ts`: `listFeed(cursor)`, `listSubscriptions()`. The `Channel` type gains `subscribed_by_me`.
-- Channel page: a Subscribe / Subscribed button next to the channel name with the subscriber count, optimistic like the like button. Signed-out visitors clicking it are taken to sign in.
-- Watch page: the same button next to the channel name.
-- New page `/subscriptions`: the feed as a video grid with "Load more"; an explanatory empty state when the user follows nobody; a sign-in prompt when signed out.
-- Header: a "Subscriptions" link, shown only when signed in.
-- The feed is refetched after subscribing or unsubscribing.
+- `src/api/studio.ts` with one function per route; `client.ts` helpers learn to send a JSON body.
+- `/studio` (sign-in prompt when signed out):
+  - No channel yet: a "Create your channel" form, with the slug suggested from the name.
+  - With a channel: a "Waiting for approval" notice while unapproved; sections for channel details, projects, and videos, each with add / edit / delete. Deleting asks for confirmation.
+  - Adding a video takes a YouTube URL and shows the fetched title and thumbnail once saved.
+- Forms show the API's validation and conflict messages next to the field or form, and disable their submit button while saving.
+- Header: a "Studio" link when signed in.
+- Public pages refetch after Studio changes.
 
 ## Out of scope
-Notifications or emails for new videos, a public list of a channel's subscribers, subscriber counts on video cards, recommendations, RSS.
+Admin approval and moderation (feature 11), uploading avatars (URL only), reordering videos, bulk actions, channel deletion, changing slugs, more than one channel per user, analytics.
 
 ## Acceptance checks
-- Signed in: clicking Subscribe on a channel page raises the count by one and changes the button; a reload keeps both; clicking again reverses it.
-- `/subscriptions` lists only videos from subscribed channels, newest first, and "Load more" pages through all of them; after unsubscribing they disappear.
-- `curl -X PUT` twice with the same token leaves `subscriber_count` at 1; `DELETE` twice leaves it at 0; 20 parallel `PUT` requests raise it by exactly one.
-- Without a token the two subscription routes and both `/me` routes return 401; the web button leads to sign-in and `/subscriptions` shows the sign-in prompt.
-- `make test`, `make lint` and `npm run build` pass.
+- A new user signs in, creates a channel in the Studio and sees "Waiting for approval"; the channel's public page is 404 and its videos are absent from the home feed.
+- With an approved channel (approved by hand in the database for this check): adding a project and a video by YouTube URL makes them appear on the public channel, project and home pages; editing a title changes it there; deleting the video removes it.
+- A second channel, a duplicate project slug, a duplicate video, a non-YouTube URL and a reserved slug each show a clear message in the form.
+- With another user's token, `PATCH` and `DELETE` on the first user's project and video return 404 and change nothing.
+- `make test`, `make lint` and `npm run build` pass; the CLI commands still work.
