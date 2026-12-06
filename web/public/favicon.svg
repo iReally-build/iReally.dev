@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- A lowercase "i" on the site's dark background; the dot uses the
-       purple of ".dev" in the link-preview image. -->
-  <rect width="64" height="64" rx="14" fill="#111827" />
-  <circle cx="32" cy="17" r="6" fill="#a78bfa" />
-  <rect x="26" y="27" width="12" height="25" rx="3" fill="#ffffff" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The thumbs-up emoji, drawn by whatever emoji font the visitor's
+       device has, so it looks slightly different on each system. -->
+  <text x="50" y="50" font-size="84" text-anchor="middle" dominant-baseline="central">👍</text>
 </svg>
