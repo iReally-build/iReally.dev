@@ -12,5 +12,11 @@ export function channelQueryOptions(slug: string) {
 export const FEED_KEY = ['feed']
 export const SUBSCRIPTIONS_KEY = ['subscriptions']
 
+// Everything the Studio loads lives under this one prefix.
+export const STUDIO_KEY = ['studio']
+export const MY_CHANNEL_KEY = [...STUDIO_KEY, 'channel']
+export const MY_PROJECTS_KEY = [...STUDIO_KEY, 'projects']
+export const MY_VIDEOS_KEY = [...STUDIO_KEY, 'videos']
+
 /** Data that belongs to the signed-in account; dropped on sign-out. */
-export const PRIVATE_QUERY_KEYS = [FEED_KEY, SUBSCRIPTIONS_KEY]
+export const PRIVATE_QUERY_KEYS = [FEED_KEY, SUBSCRIPTIONS_KEY, STUDIO_KEY]

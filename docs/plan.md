@@ -66,7 +66,7 @@ Milestone B — Accounts and engagement
 - [x] 09 Subscriptions + subscriptions feed
 
 Milestone C — Other developers
-- [ ] 10 Studio: create channel, manage projects, add/edit/remove videos
+- [x] 10 Studio: create channel, manage projects, add/edit/remove videos
 - [ ] 11 Admin: approve channels, remove content
 - [ ] 12 SEO and sharing: page titles, Open Graph tags, sitemap (so LinkedIn links preview well)
 

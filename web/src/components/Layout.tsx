@@ -14,9 +14,14 @@ export default function Layout() {
               iReally.dev
             </Link>
             {user && (
-              <Link to="/subscriptions" className="text-sm text-gray-700 hover:underline">
-                Subscriptions
-              </Link>
+              <>
+                <Link to="/subscriptions" className="text-sm text-gray-700 hover:underline">
+                  Subscriptions
+                </Link>
+                <Link to="/studio" className="text-sm text-gray-700 hover:underline">
+                  Studio
+                </Link>
+              </>
             )}
           </div>
           <AccountMenu />

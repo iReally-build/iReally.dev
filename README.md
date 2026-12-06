@@ -34,7 +34,9 @@ make lint   # ruff for the backend, oxlint for the web app
 
 ## Add content (admin CLI)
 
-Until the Studio exists, channels, projects and videos are added from the command line.
+Signed-in creators manage their own channel in the Studio (`/studio` on the site); a channel
+created there stays hidden until it is approved. The admin CLI below creates channels that are
+approved straight away.
 Run these from `backend/`, with the variables from `.env` exported
 (for example `set -a; source ../.env; set +a`):
 

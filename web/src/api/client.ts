@@ -3,14 +3,19 @@
 const API_URL = import.meta.env.VITE_API_URL
 
 /** A failed API response. Carries the HTTP status so pages can tell
- *  "this does not exist" (404) apart from "something is broken". */
+ *  "this does not exist" (404) apart from "something is broken", and the
+ *  API's own explanation (`detail`) so forms can show it. */
 export class ApiError extends Error {
   readonly status: number
+  /** The "detail" of the API's JSON error body: a sentence for most errors,
+   *  a list of per-field problems for validation errors (422). */
+  readonly detail: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -24,13 +29,18 @@ export function get<T>(path: string, params: Params = {}): Promise<T> {
   return send<T>('GET', path, url)
 }
 
-// None of these send a body: so far the URL says everything.
-export function post<T>(path: string): Promise<T> {
-  return send<T>('POST', path, apiUrl(path))
+// `body`, when given, is sent as JSON.
+export function post<T>(path: string, body?: unknown): Promise<T> {
+  return send<T>('POST', path, apiUrl(path), body)
 }
 
-export function put<T>(path: string): Promise<T> {
-  return send<T>('PUT', path, apiUrl(path))
+export function put<T>(path: string, body?: unknown): Promise<T> {
+  return send<T>('PUT', path, apiUrl(path), body)
+}
+
+/** PATCH changes only the fields present in `body`. */
+export function patch<T>(path: string, body: unknown): Promise<T> {
+  return send<T>('PATCH', path, apiUrl(path), body)
 }
 
 /** DELETE ("delete" is a reserved word in JavaScript, hence the short name). */
@@ -96,36 +106,47 @@ export function clearAccessToken(): void {
   accessToken = null
 }
 
-async function send<T>(method: string, path: string, url: URL): Promise<T> {
+async function send<T>(method: string, path: string, url: URL, body?: unknown): Promise<T> {
   if (!isAuthRoute(path)) await restoreSession()
   try {
-    return await sendOnce<T>(method, path, url)
+    return await sendOnce<T>(method, path, url, body)
   } catch (error) {
     // 401 with a token means it expired (they last 15 minutes): get a new
     // one and try once more. Auth routes are excluded to avoid a loop.
     const expired = error instanceof ApiError && error.status === 401 && accessToken !== null
     if (expired && !isAuthRoute(path) && (await refreshAccessToken())) {
-      return sendOnce<T>(method, path, url)
+      return sendOnce<T>(method, path, url, body)
     }
     throw error
   }
 }
 
-async function sendOnce<T>(method: string, path: string, url: URL): Promise<T> {
+async function sendOnce<T>(method: string, path: string, url: URL, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (accessToken && !isAuthRoute(path)) headers.Authorization = `Bearer ${accessToken}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   const response = await fetch(url, {
     method,
     headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
     // Only the auth routes use cookies. In development the API is on another
     // port, and the browser sends cookies there only when asked to.
     credentials: isAuthRoute(path) ? 'include' : 'same-origin',
   })
   if (!response.ok) {
-    throw new ApiError(response.status, `${method} ${path} failed with status ${response.status}`)
+    // Error bodies look like {"detail": ...}; tolerate anything else.
+    const detail = await response
+      .json()
+      .then((data: { detail?: unknown }) => data?.detail)
+      .catch(() => undefined)
+    throw new ApiError(
+      response.status,
+      `${method} ${path} failed with status ${response.status}`,
+      detail,
+    )
   }
-  // 204 No Content (logout) has no body to parse.
+  // 204 No Content (logout, deletes) has no body to parse.
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 

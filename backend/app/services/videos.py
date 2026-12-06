@@ -45,14 +45,19 @@ async def list_videos(
     limit: int = 24,
     channel_id: int | None = None,
     subscriber_id: int | None = None,
+    base: Select[tuple[Video]] | None = None,
 ) -> tuple[list[Video], str | None]:
     """Return one page of public videos and the cursor for the next page.
 
     channel_id limits the list to one channel; subscriber_id limits it to
-    the channels that user subscribes to (their feed).
+    the channels that user subscribes to (their feed). base replaces the
+    "public videos only" starting point; the Studio uses it to list an
+    owner's videos even while their channel is unapproved.
     """
     columns, types = SORTS[sort]
-    query = public_videos().order_by(*(column.desc() for column in columns))
+    if base is None:
+        base = public_videos()
+    query = base.order_by(*(column.desc() for column in columns))
     if channel_id is not None:
         query = query.where(Video.channel_id == channel_id)
     if subscriber_id is not None:

@@ -1,4 +1,6 @@
-"""Admin commands, until the Studio exists. Run: uv run python -m app.cli --help"""
+"""Admin commands. Creators use the Studio; channels made here skip approval.
+
+Run: uv run python -m app.cli --help"""
 
 import argparse
 import asyncio

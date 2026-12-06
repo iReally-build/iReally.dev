@@ -1,36 +1,41 @@
-# Feature 10 — Studio
+# Feature 11 — Admin
 
 ## Goal
-A signed-in developer can create their channel and manage its projects and videos from the website, without the CLI.
+An admin can approve new channels and remove content that should not be on the site.
 
 ## Scope
-Backend (`backend/`) — all routes require sign-in and act only on the caller's own channel
-- `GET /api/v1/me/channel` — the caller's channel including `is_approved` (404 if they have none), so the Studio can show a pending channel that the public routes hide.
-- `POST /api/v1/me/channel` — create it (`slug`, `name`, optional `bio`, `avatar_url`). One channel per user (409 for a second). New channels start with `is_approved = false`; they and their videos stay hidden from every public route until an admin approves them (feature 11). The CLI keeps creating approved channels.
-- `PATCH /api/v1/me/channel` — change `name`, `bio`, `avatar_url`. The slug cannot be changed (links would break).
-- `GET /api/v1/me/projects`, `POST /api/v1/me/projects`, `PATCH /api/v1/me/projects/{slug}`, `DELETE /api/v1/me/projects/{slug}` — deleting a project keeps its videos and clears their project link.
-- `GET /api/v1/me/videos?cursor=&limit=` (newest first, including videos of an unapproved channel), `POST /api/v1/me/videos` (`url`, optional `project_slug`, `episode_number`, `description`; title and thumbnail from oEmbed as the CLI does), `PATCH /api/v1/me/videos/{id}` (`title`, `description`, `project_slug`, `episode_number`), `DELETE /api/v1/me/videos/{id}`.
-- Validation in Pydantic request models: slugs are 3–40 characters of lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not a reserved word (`api`, `admin`, `studio`, `subscriptions`, `watch`, `c`, `me`); names 1–80 characters; descriptions and bios up to 2,000; URLs must be `http(s)`; episode numbers 1–9999.
-- Acting on another user's project or video is a 404, never a 403 that confirms it exists.
-- Existing service functions are reused; the CLI keeps working.
-- Tests: every route's happy path; 401 signed out; 404 for other users' things; 409 for duplicate slugs, a second channel and a duplicate video; validation failures; unapproved content visible in `/me/*` but hidden publicly; project delete keeping videos.
+Backend (`backend/`)
+- CLI: `set-admin --username <name> [--revoke]` to make a user an admin (the only way to become one).
+- Dependency `AdminUser`: 401 when signed out, 403 for a signed-in user who is not an admin.
+- Routes under `/api/v1/admin`, all admin-only:
+  - `GET /admin/channels?status=pending|approved|all&cursor=&limit=` — channels with owner username, video count and creation date; pending first is the default view (oldest first, so the queue is fair).
+  - `GET /admin/channels/{id}` — one channel with its projects and videos, visible even when unapproved, so it can be reviewed before approval.
+  - `POST /admin/channels/{id}/approve` and `POST /admin/channels/{id}/unapprove` — idempotent; unapproving hides the channel and its videos again without deleting anything.
+  - `DELETE /admin/channels/{id}` — removes the channel with its projects, videos, likes, views and subscriptions. The owner's user account stays.
+  - `DELETE /admin/videos/{id}` — removes one video from any channel.
+- Channels are addressed by id here because unapproved slugs are not public.
+- Every admin write is recorded in a new `admin_actions` table (admin user id, action, target type and id, a short description such as the channel slug or video title, created_at) in the same transaction — Alembic migration. `GET /admin/actions?cursor=&limit=` lists them, newest first.
+- Tests: each route's happy path; 401 and 403 on every route; approve making a channel and its videos public and unapprove hiding them; deletes cascading; subscriber and like data removed with their channel/video; audit rows written; idempotent approve.
 
 Web (`web/`)
-- `src/api/studio.ts` with one function per route; `client.ts` helpers learn to send a JSON body.
-- `/studio` (sign-in prompt when signed out):
-  - No channel yet: a "Create your channel" form, with the slug suggested from the name.
-  - With a channel: a "Waiting for approval" notice while unapproved; sections for channel details, projects, and videos, each with add / edit / delete. Deleting asks for confirmation.
-  - Adding a video takes a YouTube URL and shows the fetched title and thumbnail once saved.
-- Forms show the API's validation and conflict messages next to the field or form, and disable their submit button while saving.
-- Header: a "Studio" link when signed in.
-- Public pages refetch after Studio changes.
+- `src/api/admin.ts` with one function per route.
+- `/admin` (visible only to admins; everyone else sees "Not found"):
+  - Tabs: Pending (with a count), Approved, Activity.
+  - Pending and Approved list channels with owner, video count and date; each row opens a review view showing the channel's details, projects and videos with links to the videos on YouTube.
+  - Approve / Unapprove buttons; "Delete channel" and per-video "Remove" behind a confirmation that names what will be deleted.
+  - Activity shows the audit log.
+- Header: an "Admin" link when the signed-in user is an admin.
+- The Studio's "Waiting for approval" notice disappears on the creator's next visit after approval.
+
+Docs
+- `docs/deploy.md`: how to make yourself an admin on the Droplet.
 
 ## Out of scope
-Admin approval and moderation (feature 11), uploading avatars (URL only), reordering videos, bulk actions, channel deletion, changing slugs, more than one channel per user, analytics.
+Notifying creators by email, rejection reasons shown to creators, banning users, editing other people's content, reports from viewers, multiple admin roles.
 
 ## Acceptance checks
-- A new user signs in, creates a channel in the Studio and sees "Waiting for approval"; the channel's public page is 404 and its videos are absent from the home feed.
-- With an approved channel (approved by hand in the database for this check): adding a project and a video by YouTube URL makes them appear on the public channel, project and home pages; editing a title changes it there; deleting the video removes it.
-- A second channel, a duplicate project slug, a duplicate video, a non-YouTube URL and a reserved slug each show a clear message in the form.
-- With another user's token, `PATCH` and `DELETE` on the first user's project and video return 404 and change nothing.
-- `make test`, `make lint` and `npm run build` pass; the CLI commands still work.
+- `set-admin` makes a user an admin; `/admin` then loads for them and shows "Not found" for a normal signed-in user and for a visitor; every admin route returns 403 with a normal user's token and 401 without one.
+- A channel created in the Studio appears under Pending; after Approve, its public page and its videos on the home feed are visible; after Unapprove they are hidden again.
+- Removing a video takes it off every public page; deleting a channel removes its videos from the feed and its page returns "Not found", while its owner can still sign in and create a new channel.
+- Each of those actions appears in Activity with who did it and when.
+- `make test`, `make lint` and `npm run build` pass.

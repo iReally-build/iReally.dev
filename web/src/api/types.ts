@@ -83,3 +83,38 @@ export type SubscriptionResult = {
   subscriber_count: number
   subscribed: boolean
 }
+
+// --- Studio: what a creator sees of their own things ----------------------
+
+export type MyChannel = {
+  slug: string
+  name: string
+  bio: string | null
+  avatar_url: string | null
+  subscriber_count: number
+  /** False until an admin approves the channel; it is hidden publicly until then. */
+  is_approved: boolean
+  created_at: string
+}
+
+export type MyProject = {
+  slug: string
+  name: string
+  description: string | null
+  url: string | null
+  repo_url: string | null
+  created_at: string
+}
+
+export type MyVideo = {
+  id: number
+  youtube_id: string
+  title: string
+  description: string | null
+  thumbnail_url: string | null
+  episode_number: number | null
+  view_count: number
+  like_count: number
+  published_at: string
+  project: ProjectSummary | null
+}

@@ -9,6 +9,7 @@ import './index.css'
 import Channel from './pages/Channel'
 import Home from './pages/Home'
 import Project from './pages/Project'
+import Studio from './pages/Studio'
 import Subscriptions from './pages/Subscriptions'
 import Watch from './pages/Watch'
 
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Home />} />
             <Route path="/watch/:id" element={<Watch />} />
             <Route path="/subscriptions" element={<Subscriptions />} />
+            <Route path="/studio" element={<Studio />} />
             <Route path="/c/:slug" element={<Channel />} />
             <Route path="/c/:slug/:project" element={<Project />} />
             <Route path="*" element={<NotFound />} />

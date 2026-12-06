@@ -1,9 +1,10 @@
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
-from app.routers import auth, channels, health, me, videos
+from app.routers import auth, channels, health, me, studio, videos
 from app.services.errors import ConflictError, NotFoundError, ServiceError, UnauthorizedError
 
 app = FastAPI(title="iReally.dev API")
@@ -25,6 +26,7 @@ api.include_router(videos.router)
 api.include_router(channels.router)
 api.include_router(auth.router)
 api.include_router(me.router)
+api.include_router(studio.router)
 app.include_router(api)
 
 
@@ -49,3 +51,16 @@ async def service_error_handler(request: Request, error: ServiceError) -> JSONRe
     else:
         status = 400
     return JSONResponse(status_code=status, content={"detail": str(error)})
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, error: IntegrityError) -> JSONResponse:
+    """A database constraint refused a write.
+
+    Services check for duplicates first and give a precise message. This is
+    the safety net for two requests that pass that check at the same moment:
+    the unique constraint stops the second, and it gets a 409, not a 500.
+    """
+    return JSONResponse(
+        status_code=409, content={"detail": "That conflicts with something that already exists."}
+    )
