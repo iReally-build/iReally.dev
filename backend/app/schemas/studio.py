@@ -48,6 +48,10 @@ Name = Annotated[str, StringConstraints(min_length=1, max_length=80)]
 LongText = Annotated[str, StringConstraints(max_length=2000)]
 Url = Annotated[str, StringConstraints(max_length=500), AfterValidator(check_http_url)]
 Episode = Annotated[int, Field(ge=1, le=9999)]
+# Where a video's highlight starts. 0 is refused because it is simply the
+# beginning; 43200 seconds is 12 hours, the longest video YouTube accepts.
+MAX_HIGHLIGHT_SECONDS = 43200
+HighlightSeconds = Annotated[int, Field(ge=1, le=MAX_HIGHLIGHT_SECONDS)]
 
 
 class StudioInput(BaseModel):
@@ -137,6 +141,7 @@ class VideoCreate(StudioInput):
     project_slug: str | None = None
     episode_number: Episode | None = None
     description: LongText | None = None
+    highlight_start_seconds: HighlightSeconds | None = None
 
 
 class VideoUpdate(UpdateInput):
@@ -144,6 +149,8 @@ class VideoUpdate(UpdateInput):
     description: LongText | None = None
     project_slug: str | None = None
     episode_number: Episode | None = None
+    # Sending null clears the highlight, like episode_number.
+    highlight_start_seconds: HighlightSeconds | None = None
 
     _title_not_null = field_validator("title")(not_null)
 
@@ -155,6 +162,7 @@ class MyVideoOut(OrmModel):
     description: str | None
     thumbnail_url: str | None
     episode_number: int | None
+    highlight_start_seconds: int | None
     view_count: int
     like_count: int
     published_at: datetime

@@ -4,6 +4,9 @@
 
 export type YouTubePlayer = {
   destroy(): void
+  /** allowSeekAhead: true lets YouTube load a part it has not buffered yet. */
+  seekTo(seconds: number, allowSeekAhead: boolean): void
+  playVideo(): void
 }
 
 type PlayerOptions = {
@@ -11,7 +14,10 @@ type PlayerOptions = {
   host?: string
   width?: string
   height?: string
+  /** `start`: the second at which playback begins. */
+  playerVars?: { start?: number }
   events?: {
+    onReady?: () => void
     onStateChange?: (event: { data: number }) => void
   }
 }

@@ -105,6 +105,7 @@ async def add_my_video(
     project_slug: str | None,
     episode_number: int | None,
     description: str | None,
+    highlight_start_seconds: int | None,
 ) -> Video:
     video = await videos.add_video(
         session,
@@ -112,6 +113,7 @@ async def add_my_video(
         url=url,
         project_slug=project_slug,
         episode_number=episode_number,
+        highlight_start_seconds=highlight_start_seconds,
     )
     video.description = description
     await session.flush()

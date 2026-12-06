@@ -363,6 +363,89 @@ async def test_bad_video_updates_change_nothing(creator, body, status):
     assert (await creator.call("GET", "/videos")).json()["items"] == [video]
 
 
+# --- highlight ---------------------------------------------------------------
+
+
+async def test_add_video_with_and_without_a_highlight(creator):
+    await creator.make_channel()
+
+    plain = await creator.add_video(URL_A)
+    marked = await creator.add_video(URL_B, highlight_start_seconds=272)
+
+    assert plain.json()["highlight_start_seconds"] is None
+    assert (marked.status_code, marked.json()["highlight_start_seconds"]) == (201, 272)
+
+
+async def test_set_change_and_clear_a_highlight(creator):
+    await creator.make_channel()
+    video = (await creator.add_video(episode_number=4)).json()
+    path = f"/videos/{video['id']}"
+
+    was_set = await creator.call("PATCH", path, {"highlight_start_seconds": 272})
+    assert was_set.json()["highlight_start_seconds"] == 272
+
+    # A PATCH that does not mention the highlight leaves it alone.
+    renamed = await creator.call("PATCH", path, {"title": "Better title"})
+    assert renamed.json()["highlight_start_seconds"] == 272
+
+    changed = await creator.call("PATCH", path, {"highlight_start_seconds": 43200})
+    assert changed.json()["highlight_start_seconds"] == 43200
+
+    cleared = await creator.call("PATCH", path, {"highlight_start_seconds": None})
+    assert cleared.json()["highlight_start_seconds"] is None
+    assert cleared.json()["episode_number"] == 4  # untouched
+
+
+@pytest.mark.parametrize("seconds", [0, -5, 43201, "4:32", 1.5])
+async def test_bad_highlights_are_rejected_with_a_field_error(creator, seconds):
+    await creator.make_channel()
+    bad = {"highlight_start_seconds": seconds}
+
+    created = await creator.call("POST", "/videos", {"url": URL_A} | bad)
+    assert created.status_code == 422
+    assert created.json()["detail"][0]["loc"] == ["body", "highlight_start_seconds"]
+    assert (await creator.call("GET", "/videos")).json()["items"] == []
+
+    video = (await creator.add_video(highlight_start_seconds=60)).json()
+    updated = await creator.call("PATCH", f"/videos/{video['id']}", bad)
+    assert updated.status_code == 422
+    assert updated.json()["detail"][0]["loc"] == ["body", "highlight_start_seconds"]
+    assert (await creator.call("GET", "/videos")).json()["items"] == [video]
+
+
+async def test_public_routes_return_the_highlight(creator, client, session):
+    await creator.make_channel()
+    marked = (await creator.add_video(URL_A, highlight_start_seconds=272)).json()
+    plain = (await creator.add_video(URL_B)).json()
+    await approve(session)
+
+    one = await client.get(f"/api/v1/videos/{marked['id']}")
+    assert one.json()["highlight_start_seconds"] == 272
+    assert (await client.get(f"/api/v1/videos/{plain['id']}")).json()[
+        "highlight_start_seconds"
+    ] is None
+
+    feed = (await client.get("/api/v1/videos")).json()["items"]
+    assert {v["id"]: v["highlight_start_seconds"] for v in feed} == {
+        marked["id"]: 272,
+        plain["id"]: None,
+    }
+
+
+async def test_another_creator_cannot_change_my_highlight(creator, new_creator):
+    await creator.make_channel()
+    video = (await creator.add_video(highlight_start_seconds=272)).json()
+    intruder = await new_creator()
+    await intruder.make_channel(slug="intruder")
+
+    response = await intruder.call(
+        "PATCH", f"/videos/{video['id']}", {"highlight_start_seconds": 5}
+    )
+
+    assert response.status_code == 404
+    assert (await creator.call("GET", "/videos")).json()["items"] == [video]
+
+
 async def test_delete_video_removes_it_and_its_likes(creator, session, client):
     await creator.make_channel()
     await approve(session)

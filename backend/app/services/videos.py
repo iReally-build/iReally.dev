@@ -127,6 +127,7 @@ async def add_video(
     url: str,
     project_slug: str | None = None,
     episode_number: int | None = None,
+    highlight_start_seconds: int | None = None,
 ) -> Video:
     """Add a video by YouTube URL; title and thumbnail come from oEmbed."""
     channel = await get_channel_by_slug(session, channel_slug)
@@ -150,6 +151,7 @@ async def add_video(
         title=metadata.title,
         thumbnail_url=metadata.thumbnail_url,
         episode_number=episode_number,
+        highlight_start_seconds=highlight_start_seconds,
     )
     session.add(video)
     await session.flush()

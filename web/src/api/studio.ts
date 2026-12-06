@@ -24,6 +24,7 @@ export type VideoInput = {
   project_slug: string | null
   episode_number: number | null
   description: string | null
+  highlight_start_seconds: number | null
 }
 
 export type VideoChanges = {
@@ -31,6 +32,7 @@ export type VideoChanges = {
   description: string | null
   project_slug: string | null
   episode_number: number | null
+  highlight_start_seconds: number | null
 }
 
 export function getMyChannel(): Promise<MyChannel> {

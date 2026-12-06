@@ -31,6 +31,8 @@ class Video(Base):
     description: Mapped[str | None]
     thumbnail_url: Mapped[str | None]
     episode_number: Mapped[int | None]
+    # Where the best moment starts, in seconds. NULL: the creator set none.
+    highlight_start_seconds: Mapped[int | None]
     # Stored counters, updated in the same transaction as the like/view row,
     # so feeds never need COUNT queries.
     view_count: Mapped[int] = mapped_column(default=0, server_default="0")

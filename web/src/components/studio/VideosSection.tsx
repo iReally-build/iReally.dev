@@ -10,7 +10,7 @@ import {
 } from '../../api/studio'
 import type { MyProject, MyVideo } from '../../api/types'
 import { textOrNull, type FormErrors } from '../../formErrors'
-import { formatViews } from '../../format'
+import { formatTimestamp, formatViews, parseTimestamp } from '../../format'
 import { useSaveAndRefresh } from '../../hooks/useSaveAndRefresh'
 import { MY_PROJECTS_KEY, MY_VIDEOS_KEY } from '../../queryKeys'
 import {
@@ -105,32 +105,85 @@ function episodeOrNull(value: string): number | null {
   return value.trim() === '' ? null : Number(value)
 }
 
+// The API's limits for a highlight (see HighlightSeconds in the backend).
+const MAX_HIGHLIGHT_SECONDS = 43200
+const HIGHLIGHT_FIELD = 'highlight_start_seconds'
+
+/** What the highlight box holds: seconds, null for an empty box, or the
+ *  reason it cannot be saved. Checked here because the API takes plain
+ *  seconds and could not explain what is wrong with "abc". */
+function readHighlight(text: string): { seconds: number | null } | { error: string } {
+  if (text.trim() === '') return { seconds: null }
+  const seconds = parseTimestamp(text)
+  if (seconds === null) return { error: 'Enter a time such as 4:32 or 1:04:32' }
+  if (seconds < 1) return { error: 'Must be after the start of the video' }
+  if (seconds > MAX_HIGHLIGHT_SECONDS) return { error: 'Must be 12 hours or less' }
+  return { seconds }
+}
+
+type HighlightFieldProps = {
+  value: string
+  onChange: (text: string) => void
+  /** The problem found by readHighlight, if any. */
+  problem: string | null
+  errors: FormErrors
+}
+
+function HighlightField({ value, onChange, problem, errors }: HighlightFieldProps) {
+  // Our own check comes first; otherwise show what the API said about the field.
+  const shown = problem ? { ...errors, fields: { ...errors.fields, [HIGHLIGHT_FIELD]: problem } } : errors
+  return (
+    <Field
+      label="Highlight starts at (optional)"
+      name={HIGHLIGHT_FIELD}
+      errors={shown}
+      hint="The best moment, for example 4:32"
+    >
+      <input
+        className={INPUT}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="4:32"
+        inputMode="numeric"
+      />
+    </Field>
+  )
+}
+
 function AddVideoForm({ projects }: { projects: MyProject[] }) {
   const [url, setUrl] = useState('')
   const [projectSlug, setProjectSlug] = useState('')
   const [episode, setEpisode] = useState('')
+  const [highlight, setHighlight] = useState('')
+  const [highlightProblem, setHighlightProblem] = useState<string | null>(null)
   const [added, setAdded] = useState<MyVideo | null>(null)
 
   const add = useSaveAndRefresh(
-    () =>
+    (highlightSeconds: number | null) =>
       addMyVideo({
         url,
         project_slug: projectSlug || null,
         episode_number: episodeOrNull(episode),
         description: null,
+        highlight_start_seconds: highlightSeconds,
       }),
     (video) => {
       // Show what YouTube told us, and get the form ready for the next one.
       setAdded(video)
       setUrl('')
       setEpisode('')
+      setHighlight('')
     },
   )
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setAdded(null)
-    add.run(undefined)
+    const read = readHighlight(highlight)
+    setHighlightProblem('error' in read ? read.error : null)
+    // A highlight we cannot read stops here: nothing is sent.
+    if ('error' in read) return
+    add.run(read.seconds)
   }
 
   return (
@@ -167,6 +220,12 @@ function AddVideoForm({ projects }: { projects: MyProject[] }) {
           />
         </Field>
       </div>
+      <HighlightField
+        value={highlight}
+        onChange={setHighlight}
+        problem={highlightProblem}
+        errors={add.errors}
+      />
       <FormMessage errors={add.errors} />
       <button type="submit" className={PRIMARY_BUTTON} disabled={add.isSaving}>
         {add.isSaving ? 'Adding…' : 'Add video'}
@@ -221,6 +280,8 @@ function VideoRow({ video, isApproved, onEdit }: VideoRowProps) {
           {video.episode_number !== null && ` · Episode ${video.episode_number}`}
           {' · '}
           {formatViews(video.view_count)}
+          {video.highlight_start_seconds !== null &&
+            ` · Highlight ${formatTimestamp(video.highlight_start_seconds)}`}
         </p>
       </div>
       <div className="flex gap-2">
@@ -252,21 +313,30 @@ function EditVideoForm({ video, projects, onDone }: EditVideoFormProps) {
   const [description, setDescription] = useState(video.description ?? '')
   const [projectSlug, setProjectSlug] = useState(video.project?.slug ?? '')
   const [episode, setEpisode] = useState(video.episode_number?.toString() ?? '')
+  const [highlight, setHighlight] = useState(
+    video.highlight_start_seconds === null ? '' : formatTimestamp(video.highlight_start_seconds),
+  )
+  const [highlightProblem, setHighlightProblem] = useState<string | null>(null)
 
   const save = useSaveAndRefresh(
-    () =>
+    (highlightSeconds: number | null) =>
       updateMyVideo(video.id, {
         title,
         description: textOrNull(description),
         project_slug: projectSlug || null,
         episode_number: episodeOrNull(episode),
+        // null clears the highlight.
+        highlight_start_seconds: highlightSeconds,
       }),
     onDone,
   )
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    save.run(undefined)
+    const read = readHighlight(highlight)
+    setHighlightProblem('error' in read ? read.error : null)
+    if ('error' in read) return
+    save.run(read.seconds)
   }
 
   return (
@@ -307,6 +377,12 @@ function EditVideoForm({ video, projects, onDone }: EditVideoFormProps) {
           />
         </Field>
       </div>
+      <HighlightField
+        value={highlight}
+        onChange={setHighlight}
+        problem={highlightProblem}
+        errors={save.errors}
+      />
       <FormMessage errors={save.errors} />
       <div className="flex gap-2">
         <button type="submit" className={PRIMARY_BUTTON} disabled={save.isSaving}>

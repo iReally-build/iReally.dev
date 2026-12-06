@@ -27,6 +27,8 @@ export type Video = {
   description: string | null
   thumbnail_url: string | null
   episode_number: number | null
+  /** Seconds into the video where its best moment starts; null if none is set. */
+  highlight_start_seconds: number | null
   view_count: number
   like_count: number
   /** Always false when nobody is signed in. */

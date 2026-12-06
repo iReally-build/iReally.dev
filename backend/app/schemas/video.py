@@ -16,6 +16,8 @@ class VideoOut(OrmModel):
     description: str | None
     thumbnail_url: str | None
     episode_number: int | None
+    # Seconds into the video where its best moment starts, if the creator set one.
+    highlight_start_seconds: int | None
     view_count: int
     like_count: int
     # Always false for requests that are not signed in.

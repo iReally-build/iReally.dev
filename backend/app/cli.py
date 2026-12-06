@@ -9,11 +9,20 @@ import sys
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, engine
+from app.schemas.studio import MAX_HIGHLIGHT_SECONDS
 from app.services.channels import create_channel
 from app.services.errors import ServiceError
 from app.services.projects import create_project
 from app.services.users import set_admin
 from app.services.videos import add_video
+
+
+def highlight_seconds(text: str) -> int:
+    """The same limits the Studio applies, for the --highlight option."""
+    seconds = int(text)
+    if not 1 <= seconds <= MAX_HIGHLIGHT_SECONDS:
+        raise argparse.ArgumentTypeError(f"must be 1 to {MAX_HIGHLIGHT_SECONDS} seconds")
+    return seconds
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,6 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
     video.add_argument("--url", required=True, help="YouTube URL")
     video.add_argument("--project", help="project slug")
     video.add_argument("--episode", type=int, help="episode number")
+    video.add_argument(
+        "--highlight", type=highlight_seconds, help="where the best moment starts, in seconds"
+    )
 
     admin = commands.add_parser("set-admin", help="make a user an admin (or --revoke)")
     admin.add_argument("--username", required=True)
@@ -76,6 +88,7 @@ async def run_command(session: AsyncSession, args: argparse.Namespace) -> str:
         url=args.url,
         project_slug=args.project,
         episode_number=args.episode,
+        highlight_start_seconds=args.highlight,
     )
     return f"Added video '{video.title}' (id {video.id}, YouTube {video.youtube_id})"
 

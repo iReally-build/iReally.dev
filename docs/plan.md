@@ -1,9 +1,9 @@
 # iReally.dev — Master Plan
 
 ## What it is
-A site where developers who build in public keep their long-form videos and projects.
-Short clips go to LinkedIn/YouTube; the full story lives here. Dane's crewone2 series is channel #1;
-other developers can open channels later.
+A site where developers who build in public keep their long-form videos and projects, and the
+best way to send someone what you built. Dane's crewone2 series is channel #1; other developers
+can open channels later.
 
 ## Decisions
 | Topic | Decision | Why |
@@ -18,6 +18,11 @@ other developers can open channels later.
 | Deploy | One DigitalOcean Droplet, Docker Compose: Caddy (auto-HTTPS) + API + Postgres; web built to static files served by Caddy | Cheap, one box, easy to reason about |
 | DNS | Namecheap A records for `ireally.dev` and `www` -> Droplet IP | `.dev` requires HTTPS; Caddy handles certs |
 | Repo | Monorepo: `backend/`, `web/`, `mobile/` | One place, one plan |
+| URLs | Existing addresses stay (`/watch/:id`, `/c/:slug`, `/c/:slug/:project`) | Links already shared keep working |
+| Highlight | Optional `highlight_start_seconds` per video. A shared link carries `?from=highlight` and starts there; the plain watch page starts at 0 and offers "Jump to the highlight" | Subscribers watching a series are not dropped mid-video |
+| Share buttons | `sms:`, `mailto:`, LinkedIn share URL, copy link; the phone's own share sheet where available | No third-party SDKs |
+| Reactions | No account needed; fixed set of reactions plus optional note (280 chars) and name; rate-limited by the same viewer hash as views | Lowest friction for the person who received the link. Likes stay for signed-in users. |
+| Notifications | Email to the creator through a transactional email service (Resend); address from GitHub login | Also the base for new-video emails later |
 
 ## Stack
 - Backend: Python 3.12, FastAPI, SQLAlchemy 2.0 async, Alembic, Postgres 16, uv, pytest, ruff
@@ -30,7 +35,8 @@ other developers can open channels later.
 - `channels` — id, owner_id -> users, slug (unique), name, bio, avatar_url, is_approved, subscriber_count, created_at
 - `projects` — id, channel_id, slug, name, description, url, repo_url, created_at (unique: channel_id + slug)
 - `videos` — id, channel_id, project_id (nullable), youtube_id, title, description, thumbnail_url,
-  episode_number (nullable), view_count, like_count, published_at, created_at
+  episode_number (nullable), highlight_start_seconds (nullable), view_count, like_count, published_at,
+  created_at
 - `likes` — user_id, video_id (composite PK)
 - `subscriptions` — user_id, channel_id (composite PK)
 - `video_views` — id, video_id, viewer_hash (user id, or salted hash of IP + user agent), created_at
@@ -75,4 +81,13 @@ Milestone D — Mobile
 - [x] 14 Mobile login, like, subscribe
 - [x] 15 Previous / next episode links on the watch page (web and app)
 
-Later: search, tags, comments, new-video emails, RSS, time-decayed ranking.
+Milestone E — Sharing
+- [x] 16 Highlight: creator sets the best moment of a video in Studio; `?from=highlight` links start there; "Jump to the highlight" / "Watch from the beginning" on the watch page (web and app)
+- [ ] 17 Share button on video, project and channel pages: text message, email, LinkedIn, copy link; video shares use the highlight link (web and app)
+- [ ] 18 Ship Card: projects gain tagline, stack, building/shipped status; project page shows them above the episode timeline; "Mark as shipped" in Studio; project link preview uses the tagline
+- [ ] 19 Ship announcement: after adding a video or marking a project shipped, Studio offers ready-to-send text for a text message, an email and a LinkedIn post
+- [ ] 20 Reactions without an account: one tap plus optional note on video and project pages, rate limit, reaction inbox in Studio
+- [ ] 21 Email the creator when a reaction arrives (GitHub email, Resend)
+
+Later: generated preview images (title + stack on a card), search, tags, comments, new-video
+emails, RSS, time-decayed ranking, auto-play next episode, full episode list on the watch page.

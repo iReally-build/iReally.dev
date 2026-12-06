@@ -1,20 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import type { VideoDetail } from '../api/types'
 import { getVideo, recordView } from '../api/videos'
 import EpisodeLinks from '../components/EpisodeLinks'
 import LikeButton from '../components/LikeButton'
 import { ErrorState, Loading } from '../components/States'
 import SubscribeButton from '../components/SubscribeButton'
-import YouTubePlayer from '../components/YouTubePlayer'
-import { formatViews } from '../format'
+import YouTubePlayer, { type YouTubePlayerHandle } from '../components/YouTubePlayer'
+import { formatTimestamp, formatViews } from '../format'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export default function Watch() {
   const { id = '' } = useParams()
   const query = useQuery({ queryKey: ['video', id], queryFn: () => getVideo(id) })
   useDocumentTitle(query.data?.title)
+
+  const [searchParams] = useSearchParams()
+  const playerRef = useRef<YouTubePlayerHandle>(null)
 
   const queryClient = useQueryClient()
   // Which video this page visit has already reported. Pausing and resuming
@@ -39,13 +42,33 @@ export default function Watch() {
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />
 
   const video = query.data
+  const highlight = video.highlight_start_seconds
+  // A shared link (?from=highlight) opens on the best moment. Every other
+  // visit starts at the beginning, so nobody following a series lands
+  // mid-video. Without a highlight the parameter means nothing.
+  const startsAtHighlight = highlight !== null && searchParams.get('from') === 'highlight'
   return (
     <article className="mx-auto max-w-4xl">
       <YouTubePlayer
+        // key: a fresh player for each video, so nothing carries over.
+        key={video.id}
+        ref={playerRef}
         youtubeId={video.youtube_id}
         title={video.title}
+        startSeconds={startsAtHighlight ? highlight : 0}
         onPlay={() => handlePlay(video)}
       />
+      {highlight !== null && (
+        <button
+          type="button"
+          className="mt-3 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100"
+          onClick={() => playerRef.current?.seekTo(startsAtHighlight ? 0 : highlight)}
+        >
+          {startsAtHighlight
+            ? 'Watch from the beginning'
+            : `Jump to the highlight (${formatTimestamp(highlight)})`}
+        </button>
+      )}
       <h1 className="mt-4 text-2xl font-bold">{video.title}</h1>
       <div className="mt-2 flex items-center justify-between gap-4">
         <p className="text-sm text-gray-600">{formatViews(video.view_count)}</p>
