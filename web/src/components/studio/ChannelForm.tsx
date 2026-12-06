@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { createMyChannel, updateMyChannel } from '../../api/studio'
 import type { MyChannel } from '../../api/types'
 import { textOrNull } from '../../formErrors'
+import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { useSaveAndRefresh } from '../../hooks/useSaveAndRefresh'
 import { Field, FormMessage, INPUT, PRIMARY_BUTTON } from './FormParts'
 
@@ -23,6 +24,8 @@ export default function ChannelForm({ channel }: { channel?: MyChannel }) {
   const [bio, setBio] = useState(channel?.bio ?? '')
   const [avatarUrl, setAvatarUrl] = useState(channel?.avatar_url ?? '')
   const [saved, setSaved] = useState(false)
+  // Only for the avatar hint: the creator's own GitHub picture is the easiest link to use.
+  const username = useCurrentUser().user?.username ?? 'your-username'
 
   const save = useSaveAndRefresh(
     () => {
@@ -93,7 +96,7 @@ export default function ChannelForm({ channel }: { channel?: MyChannel }) {
         label="Avatar image link (optional)"
         name="avatar_url"
         errors={save.errors}
-        hint="A link to a square image, starting with https://"
+        hint={`The image must already be online: this site stores the link, it does not upload pictures. Use a link straight to a square image, starting with https://. The easiest is your GitHub picture: https://github.com/${username}.png`}
       >
         <input
           className={INPUT}
