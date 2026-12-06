@@ -71,7 +71,7 @@ Milestone C — Other developers
 - [x] 12 SEO and sharing: page titles, Open Graph tags, sitemap (so LinkedIn links preview well)
 
 Milestone D — Mobile
-- [ ] 13 Expo app: feed, watch, channel
+- [x] 13 Expo app: feed, watch, channel
 - [ ] 14 Mobile login, like, subscribe
 
 Later: search, tags, comments, new-video emails, RSS, time-decayed ranking.

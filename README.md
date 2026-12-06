@@ -29,7 +29,7 @@ Every API route is listed, and can be tried, at http://localhost:8000/docs.
 
 ```sh
 make test   # backend tests (needs `make db`)
-make lint   # ruff for the backend, oxlint for the web app
+make lint   # ruff for the backend, oxlint for the web app, type check for the mobile app
 ```
 
 ## Add content (admin CLI)
@@ -53,6 +53,33 @@ uv run python -m app.cli add-video --channel crewone2 --url "https://youtu.be/<i
 
 `create-channel` creates the owner user if it does not exist, and the channel is approved straight away.
 `add-video` reads the title and thumbnail from YouTube, so the video must be Public or Unlisted.
+
+## Run the mobile app
+
+The phone app lives in `mobile/` (Expo). So far it is read-only: feed, watch, channel, project.
+
+1. Install **Expo Go** on your phone (App Store or Google Play).
+2. Tell the app where the API is, in `.env`. A phone cannot reach `localhost` (that is the
+   phone itself), so use one of:
+
+   ```sh
+   EXPO_PUBLIC_API_URL=https://ireally.dev/api/v1          # the live site, or
+   EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1     # this computer's API
+   ```
+
+   For the second, use your computer's own network address (`ipconfig getifaddr en0` on a
+   Mac), keep phone and computer on the same Wi-Fi, and start the API so other devices may
+   reach it: `make api API_HOST=0.0.0.0`.
+3. `make mobile`, then scan the QR code it prints (iPhone: with the Camera app; Android: inside
+   Expo Go). In an iOS simulator or Android emulator, press `i` or `a` instead; there
+   `localhost` works (the Android emulator needs `10.0.2.2` in place of `localhost`).
+
+The address is read when the app is bundled: after changing it, stop `make mobile` and start it
+again.
+
+The app's screens use the website's paths, so links open the matching screen. In Expo Go:
+`npx uri-scheme open "exp://<computer-address>:8081/--/watch/1" --ios`. A built app (not Expo
+Go) answers to `ireally://watch/1`, `ireally://c/<channel>` and `ireally://c/<channel>/<project>`.
 
 ## Deploy
 

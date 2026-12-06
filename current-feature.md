@@ -1,36 +1,43 @@
-# Feature 13 — Expo app: feed, watch, channel
+# Feature 14 — Mobile login, like, subscribe
 
 ## Goal
-A phone app, running in Expo Go, where a visitor can browse the feed, open a channel or project, and watch a video. Read-only: no sign-in yet.
+In the phone app, a visitor can sign in with GitHub, like videos, subscribe to channels, and see their subscriptions feed, with the same account as on the website.
+
+## The problem to solve
+The website keeps its refresh token in an HttpOnly cookie, and GitHub sends the browser back to a web address. A phone app has no such cookie and is not a web address, so it needs its own way to receive and keep tokens, without weakening the website's sign-in.
 
 ## Scope
-Mobile (`mobile/`)
-- New Expo project with TypeScript and Expo Router (file-based routes), TanStack Query for data. Keep dependencies few; prefer packages from the Expo SDK.
-- `src/api/`: the only place that calls the API (same rule as the web app). `client.ts` with a `get()` helper reading `EXPO_PUBLIC_API_URL`; `types.ts` with the Video, Channel, Project and Page types (copied from `web/src/api/types.ts`, public fields only); one function per endpoint used.
-- Screens:
-  - Home: Popular / New switch, a list of video cards (thumbnail, title, channel name, views), loading more as you scroll, pull to refresh.
-  - Watch: the YouTube player (`react-native-youtube-iframe`, which needs `react-native-webview`), title, view and like counts, channel name linking to the channel, project and episode when set, description. Records a view when playback starts, exactly like the web app (`POST /videos/{id}/view`, once per screen visit).
-  - Channel: name, avatar, bio, subscriber count, and its videos (paged).
-  - Project: name, description, links (opened in the phone's browser), and its videos in episode order.
-- Loading, empty, error (with Retry) and "Not found" states on every screen.
-- Deep links: the app scheme `ireally://` opens `watch/<id>`, `c/<slug>` and `c/<slug>/<project>`, matching the website's addresses.
-- Small shared pieces: `VideoCard`, `formatCount` (same output as the web's), a screen-state component.
-
 Backend (`backend/`)
-- No new routes. If the app, running on a phone, cannot reach the API because of configuration (for example the dev server listening only on localhost), fix that in the Makefile or docs, not with new code paths.
+- `GET /auth/github/login?client=mobile&redirect=<app address>`: starts the same GitHub flow. `redirect` must match an allow-list from a new setting `MOBILE_REDIRECT_PREFIXES` (default `ireally://`; development adds the `exp://` address Expo Go uses). Anything else is a 400.
+- The GitHub callback, for a mobile sign-in, creates a one-time code (random, stored hashed, valid 60 seconds, usable once — new table `login_codes`, Alembic migration) and redirects to `<redirect>?code=...`. Tokens never appear in an address.
+- `POST /auth/mobile/token {code}` → `{access_token, refresh_token}`. A used, expired or unknown code is a 400.
+- `POST /auth/mobile/refresh {refresh_token}` → `{access_token}`; `POST /auth/mobile/logout` exists for symmetry and returns 204 (tokens are stateless; the app deletes its copy).
+- The website's cookie flow is unchanged. The cookie routes must not accept a refresh token from a request body, and the mobile routes must not read the cookie.
+- Tests: the whole mobile flow with GitHub faked; code reuse, expiry, wrong code; redirect allow-list; refresh with a valid, expired, malformed and access-type token; the web flow still passing untouched.
+
+Mobile (`mobile/`)
+- Packages: `expo-web-browser` (the sign-in sheet) and `expo-secure-store` (the phone's keychain, for the refresh token). The access token stays in memory.
+- `src/api/client.ts`: sends `Authorization: Bearer` when signed in; on a 401, refreshes once and retries (same idea as the web client); `post/put/del` helpers. `src/api/auth.ts`, `me.ts`, and like/subscribe functions.
+- `useCurrentUser` hook; on start the app restores the session from the stored refresh token before the first request.
+- Header: "Sign in" when signed out; the username and "Sign out" when signed in.
+- Watch screen: a like button with the count, optimistic like the web's. Channel screen (and the channel line on the watch screen): a Subscribe / Subscribed button with the count.
+- Tapping Like or Subscribe while signed out offers to sign in, then leaves the user where they were.
+- A Subscriptions screen (reachable from the home header): the feed from `GET /me/feed`, with a "Sign in to see your subscriptions" state and an empty state.
+- Signing out clears the stored token and every cached answer that belongs to the account.
 
 Docs
-- `README.md`: "Run the mobile app" — install, set `EXPO_PUBLIC_API_URL` to the computer's LAN address (a phone cannot reach `localhost`), `make mobile`, open in Expo Go; and how to point it at `https://ireally.dev/api/v1`.
-- `Makefile`: `mobile` target. `.env.example`: `EXPO_PUBLIC_API_URL`.
-- `make lint` also type-checks `mobile/`.
+- `README.md`: the extra `.env` line for development, and that GitHub sign-in in Expo Go needs the `exp://` address allowed.
+- `docs/deploy.md`: nothing new to configure in production unless the app scheme changes; say so.
 
 ## Out of scope
-Sign-in, likes, subscriptions and the subscriptions feed (feature 14); Studio and admin; push notifications; store builds (EAS), app icons and splash art beyond the Expo defaults; offline support; tablets and the web target of Expo.
+Studio and admin in the app, push notifications, Apple or Google sign-in, store builds, revoking tokens on the server (logging out everywhere), biometric lock.
 
 ## Acceptance checks
-- `make mobile` starts Expo; the app opens in Expo Go (or the iOS simulator) against the local API and against production.
-- Home lists videos, switches between Popular and New, loads the next page on scroll, and refreshes on pull.
-- Tapping a video plays it; its view count goes up by one after playback starts, and not again when the same screen is replayed within 24 hours.
-- Channel and project screens show the same content as the website's pages; an unknown channel shows "Not found".
-- With the API stopped, every screen shows an error with a working Retry.
-- `npx tsc --noEmit` in `mobile/`, `make test` and `make lint` pass.
+- In Expo Go against the local API: Sign in opens GitHub, returns to the app signed in, and the header shows the username; after closing and reopening the app, still signed in.
+- Liking a video in the app shows on the website for the same account, and the reverse; the same for subscribing. Counts match.
+- The Subscriptions screen lists videos from subscribed channels only.
+- Signed out: Like and Subscribe offer sign-in; nothing is sent to the API until signed in.
+- A one-time code cannot be used twice or after 60 seconds; a redirect address outside the allow-list is refused.
+- Sign out returns every screen to the signed-out state; `liked_by_me` and `subscribed_by_me` no longer show.
+- The website's sign-in, refresh and sign-out work exactly as before.
+- `make test`, `make lint` pass.
