@@ -17,7 +17,7 @@ export class ApiError extends Error {
 type Params = Record<string, string | number | undefined>
 
 export async function get<T>(path: string, params: Params = {}): Promise<T> {
-  const url = new URL(`${API_URL}${path}`)
+  const url = apiUrl(path)
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, String(value))
   }
@@ -27,7 +27,13 @@ export async function get<T>(path: string, params: Params = {}): Promise<T> {
 
 /** POST without a body (all we need so far). */
 export function post<T>(path: string): Promise<T> {
-  return send<T>('POST', path, new URL(`${API_URL}${path}`))
+  return send<T>('POST', path, apiUrl(path))
+}
+
+/** In production VITE_API_URL is the relative "/api/v1" (same origin), so
+ *  resolve it against the page's own address; a full URL passes through. */
+function apiUrl(path: string): URL {
+  return new URL(`${API_URL}${path}`, window.location.origin)
 }
 
 async function send<T>(method: string, path: string, url: URL): Promise<T> {

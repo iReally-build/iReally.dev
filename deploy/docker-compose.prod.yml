@@ -1,0 +1,66 @@
+# The production stack: Caddy (HTTPS + website) -> API -> Postgres.
+# Run from the repo root:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build --wait
+name: ireally-prod
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ireally
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ireally
+    # No "ports:" on purpose. Only containers in this stack can reach the
+    # database; it is not reachable from the internet or even the host.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ireally"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}
+      VIEW_HASH_SALT: ${VIEW_HASH_SALT:?set VIEW_HASH_SALT}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    # Healthy only once migrations have run and the API answers with a
+    # working database, so `up --wait` fails when a deploy is broken.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  caddy:
+    build: ../web
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates live here. Keeping them across restarts matters: Let's
+      # Encrypt limits how many certificates a domain may request per week.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

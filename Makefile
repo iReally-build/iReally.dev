@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: db migrate api web test lint
+.PHONY: db migrate api web test lint prod-local prod-local-down
 
 db: ## start Postgres and wait until it accepts connections
 	docker compose up -d --wait db
@@ -22,3 +22,17 @@ test: ## backend tests (needs `make db`)
 lint:
 	cd backend && uv run ruff check . && uv run ruff format --check .
 	cd web && npm run lint
+
+# The production stack (Caddy + API + Postgres) on this machine, at
+# https://localhost. Every variable is set here because `export` above would
+# otherwise leak the development .env into the production containers.
+PROD_LOCAL = SITE_ADDRESS=localhost WEB_ORIGIN=https://localhost TRUSTED_PROXY=true \
+	POSTGRES_PASSWORD=local-only VIEW_HASH_SALT=local-only \
+	DATABASE_URL=postgresql+asyncpg://ireally:local-only@db:5432/ireally \
+	docker compose -f deploy/docker-compose.prod.yml
+
+prod-local: ## build and start the production stack locally (needs ports 80 and 443)
+	$(PROD_LOCAL) up -d --build --wait
+
+prod-local-down: ## stop it (add `-v` by hand to also delete its data)
+	$(PROD_LOCAL) down

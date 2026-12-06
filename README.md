@@ -6,6 +6,7 @@ A home for build-in-public developers: channels, projects, and the long-form vid
 - `web/` — React (Vite + TypeScript) site
 - `mobile/` — Expo (React Native) app
 - `docs/plan.md` — master plan and feature roadmap
+- `docs/deploy.md` — how the site is deployed, updated, backed up and rolled back
 - `current-feature.md` — the feature being built right now
 
 ## Run locally
@@ -46,3 +47,13 @@ uv run python -m app.cli add-video --channel crewone2 --url "https://youtu.be/<i
 
 `create-channel` creates the owner user if it does not exist, and the channel is approved straight away.
 `add-video` reads the title and thumbnail from YouTube, so the video must be Public or Unlisted.
+
+## Deploy
+
+The live site runs on one Droplet with Docker Compose (Caddy, API, Postgres).
+[docs/deploy.md](docs/deploy.md) has the one-time setup checklist and the day-to-day commands.
+
+```sh
+make prod-local                     # the production stack on this machine, at https://localhost
+deploy/deploy.sh deploy@<droplet>   # ship the latest pushed main
+```
