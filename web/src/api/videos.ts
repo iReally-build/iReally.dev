@@ -1,12 +1,12 @@
 import { del, get, post, put } from './client'
-import type { LikeResult, Page, Video, VideoSort, ViewResult } from './types'
+import type { LikeResult, Page, Video, VideoDetail, VideoSort, ViewResult } from './types'
 
 export function listVideos(sort: VideoSort, cursor?: string): Promise<Page<Video>> {
   return get<Page<Video>>('/videos', { sort, cursor })
 }
 
-export function getVideo(id: string): Promise<Video> {
-  return get<Video>(`/videos/${encodeURIComponent(id)}`)
+export function getVideo(id: string): Promise<VideoDetail> {
+  return get<VideoDetail>(`/videos/${encodeURIComponent(id)}`)
 }
 
 /** Tell the API that playback started. It decides whether the view counts. */

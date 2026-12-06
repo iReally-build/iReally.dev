@@ -3,8 +3,9 @@ import { Link, Stack, useLocalSearchParams } from 'expo-router'
 import { useRef } from 'react'
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import YoutubePlayer from 'react-native-youtube-iframe'
-import type { Video } from '../../api/types'
+import type { VideoDetail } from '../../api/types'
 import { getVideo, recordView } from '../../api/videos'
+import EpisodeLinks from '../../components/EpisodeLinks'
 import LikeButton from '../../components/LikeButton'
 import { ErrorState, Loading } from '../../components/ScreenState'
 import SubscribeButton from '../../components/SubscribeButton'
@@ -22,13 +23,13 @@ export default function Watch() {
   // resuming fires "playing" again, but one visit should ask the API once.
   const reportedId = useRef<number | null>(null)
 
-  function handlePlay(video: Video) {
+  function handlePlay(video: VideoDetail) {
     if (reportedId.current === video.id) return
     reportedId.current = video.id
     recordView(video.id)
       .then((result) => {
         // Put the fresh count into the cached video, which re-renders the screen.
-        queryClient.setQueryData<Video>(['video', id], (cached) =>
+        queryClient.setQueryData<VideoDetail>(['video', id], (cached) =>
           cached && { ...cached, view_count: result.view_count },
         )
       })
@@ -73,6 +74,8 @@ export default function Watch() {
             </Text>
           )}
         </View>
+
+        <EpisodeLinks previous={video.previous_video} next={video.next_video} />
 
         {video.description && <Text style={styles.description}>{video.description}</Text>}
       </View>

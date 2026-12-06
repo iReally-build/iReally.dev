@@ -25,6 +25,26 @@ class VideoOut(OrmModel):
     project: ProjectSummary | None
 
 
+class EpisodeLink(OrmModel):
+    """Just enough of a neighbouring video to link to it."""
+
+    id: int
+    title: str
+    episode_number: int | None
+    thumbnail_url: str | None
+
+
+class VideoDetail(VideoOut):
+    """One video, plus its neighbours in the project's watching order.
+
+    Only the single-video route returns this; lists use VideoOut so they
+    need no extra queries.
+    """
+
+    previous_video: EpisodeLink | None
+    next_video: EpisodeLink | None
+
+
 class ViewResult(OrmModel):
     view_count: int
     # False when this viewer already counted in the last 24 hours.

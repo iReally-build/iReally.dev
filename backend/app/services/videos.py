@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import Select, select, tuple_
+from sqlalchemy import Row, Select, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload
 
@@ -20,6 +20,11 @@ SORTS = {
     "popular": ([Video.view_count, Video.published_at, Video.id], [int, datetime, int]),
     "new": ([Video.published_at, Video.id], [datetime, int]),
 }
+
+# Watching order inside a project: by episode number, videos without one
+# last, then oldest first. The project page and the previous / next links
+# on the watch page must agree, so both use this. id last makes it total.
+PROJECT_ORDER = (Video.episode_number.asc().nulls_last(), Video.published_at, Video.id)
 
 
 def public_videos() -> Select[tuple[Video]]:
@@ -88,12 +93,31 @@ async def get_video(session: AsyncSession, video_id: int) -> Video:
 
 async def list_project_videos(session: AsyncSession, project_id: int) -> list[Video]:
     """A project's videos in watching order: by episode, then by date."""
-    query = (
-        public_videos()
-        .where(Video.project_id == project_id)
-        .order_by(Video.episode_number.asc().nulls_last(), Video.published_at, Video.id)
-    )
+    query = public_videos().where(Video.project_id == project_id).order_by(*PROJECT_ORDER)
     return list(await session.scalars(query))
+
+
+async def get_neighbours(session: AsyncSession, video: Video) -> tuple[Row | None, Row | None]:
+    """The videos just before and just after this one in its project.
+
+    Each is a row of (id, title, episode_number, thumbnail_url), or None at
+    either end of the project and for a video that has no project.
+    """
+    if video.project_id is None:
+        return None, None
+    # Projects are short (a series of episodes), so read the whole ordered
+    # list and look left and right. Only the four small columns are loaded.
+    rows = (
+        await session.execute(
+            select(Video.id, Video.title, Video.episode_number, Video.thumbnail_url)
+            .where(Video.project_id == video.project_id, Video.channel_id == video.channel_id)
+            .order_by(*PROJECT_ORDER)
+        )
+    ).all()
+    position = next(index for index, row in enumerate(rows) if row.id == video.id)
+    previous = rows[position - 1] if position > 0 else None
+    following = rows[position + 1] if position + 1 < len(rows) else None
+    return previous, following
 
 
 async def add_video(

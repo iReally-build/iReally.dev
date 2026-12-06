@@ -3,7 +3,7 @@ from fastapi import APIRouter, Request
 from app.config import settings
 from app.routers.params import CurrentUser, Cursor, Id, Limit, OptionalUser, Session
 from app.schemas.common import Page
-from app.schemas.video import LikeResult, VideoOut, ViewResult
+from app.schemas.video import LikeResult, VideoDetail, VideoOut, ViewResult
 from app.services import likes, videos, views
 from app.services.videos import VideoSort
 
@@ -23,11 +23,16 @@ async def list_videos(
     return {"items": items, "next_cursor": next_cursor}
 
 
-@router.get("/{video_id}", response_model=VideoOut)
+@router.get("/{video_id}", response_model=VideoDetail)
 async def get_video(session: Session, user: OptionalUser, video_id: Id):
     video = await videos.get_video(session, video_id)
     await likes.mark_liked(session, user, [video])
-    return video
+    previous, following = await videos.get_neighbours(session, video)
+    return {
+        **VideoOut.model_validate(video).model_dump(),
+        "previous_video": previous,
+        "next_video": following,
+    }
 
 
 # PUT and DELETE rather than one POST "toggle": each says what the result

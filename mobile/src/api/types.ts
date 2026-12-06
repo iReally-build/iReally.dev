@@ -36,6 +36,21 @@ export type Video = {
   project: ProjectSummary | null
 }
 
+/** Just enough of a neighbouring video to link to it. */
+export type EpisodeLink = {
+  id: number
+  title: string
+  episode_number: number | null
+  thumbnail_url: string | null
+}
+
+/** What GET /videos/{id} returns: the video plus its neighbours in the
+ *  project's watching order. Lists return plain Videos. */
+export type VideoDetail = Video & {
+  previous_video: EpisodeLink | null
+  next_video: EpisodeLink | null
+}
+
 export type Project = {
   slug: string
   name: string

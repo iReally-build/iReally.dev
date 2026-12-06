@@ -251,3 +251,125 @@ async def test_unapproved_channel_is_hidden_everywhere(client, seed):
         "/api/v1/channels/pending/projects/ireally",
     ):
         assert (await client.get(path)).status_code == 404
+
+
+# --- previous / next episode on GET /videos/{id} --------------------------
+
+
+async def neighbours(client, video) -> tuple[int | None, int | None]:
+    """The ids of the previous and next video, as the API reports them."""
+    body = (await client.get(f"/api/v1/videos/{video.id}")).json()
+    previous, following = body["previous_video"], body["next_video"]
+    return (previous and previous["id"], following and following["id"])
+
+
+async def test_first_middle_and_last_episode(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    # Added out of order on purpose: the episode number decides, not the date.
+    three = await seed.video(channel, project=project, episode=3, day=0)
+    one = await seed.video(channel, project=project, episode=1, day=1)
+    two = await seed.video(channel, project=project, episode=2, day=2)
+
+    assert await neighbours(client, one) == (None, two.id)
+    assert await neighbours(client, two) == (one.id, three.id)
+    assert await neighbours(client, three) == (two.id, None)
+
+
+async def test_neighbour_carries_what_a_link_needs(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    one = await seed.video(channel, project=project, episode=1)
+    two = await seed.video(channel, project=project, episode=2)
+
+    body = (await client.get(f"/api/v1/videos/{one.id}")).json()
+    assert body["previous_video"] is None
+    assert body["next_video"] == {
+        "id": two.id,
+        "title": two.title,
+        "episode_number": 2,
+        "thumbnail_url": None,
+    }
+
+
+async def test_video_without_project_has_no_neighbours(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    await seed.video(channel, project=project, episode=1)
+    loose = await seed.video(channel)
+    await seed.video(channel)  # another loose video is not a neighbour either
+
+    assert await neighbours(client, loose) == (None, None)
+
+
+async def test_only_video_of_a_project_has_no_neighbours(client, seed):
+    channel = await seed.channel()
+    only = await seed.video(channel, project=await seed.project(channel), episode=1)
+
+    assert await neighbours(client, only) == (None, None)
+
+
+async def test_videos_sharing_an_episode_number_do_not_loop(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    # Same number and same date: only the id tells them apart.
+    first = await seed.video(channel, project=project, episode=1)
+    second = await seed.video(channel, project=project, episode=1)
+    third = await seed.video(channel, project=project, episode=2)
+
+    assert await neighbours(client, first) == (None, second.id)
+    assert await neighbours(client, second) == (first.id, third.id)
+    assert await neighbours(client, third) == (second.id, None)
+
+
+async def test_next_walks_the_project_page_order(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    two = await seed.video(channel, project=project, episode=2, day=0)
+    await seed.video(channel, project=project, day=9)  # no number: goes last
+    one = await seed.video(channel, project=project, episode=1, day=5)
+    await seed.video(channel, project=project, day=3)  # no number, but older
+    await seed.video(channel)  # not in the project
+
+    page = (await client.get("/api/v1/channels/crewone2/projects/ireally")).json()
+    expected = [video["id"] for video in page["videos"]]
+    assert expected[:2] == [one.id, two.id]
+
+    # Forwards from the first video, then backwards from the last.
+    forwards, current = [], one.id
+    while current is not None:
+        forwards.append(current)
+        current = (await client.get(f"/api/v1/videos/{current}")).json()["next_video"]
+        current = current and current["id"]
+    assert forwards == expected
+
+    backwards, current = [], expected[-1]
+    while current is not None:
+        backwards.append(current)
+        current = (await client.get(f"/api/v1/videos/{current}")).json()["previous_video"]
+        current = current and current["id"]
+    assert backwards == expected[::-1]
+
+
+async def test_neighbours_never_come_from_another_project(client, seed):
+    channel = await seed.channel()
+    mine = await seed.project(channel)
+    other = await seed.project(channel, slug="other")
+    await seed.video(channel, project=other, episode=1)
+    video = await seed.video(channel, project=mine, episode=2)
+    await seed.video(channel, project=other, episode=3)
+
+    assert await neighbours(client, video) == (None, None)
+
+
+async def test_lists_do_not_carry_neighbours(client, seed):
+    channel = await seed.channel()
+    project = await seed.project(channel)
+    await seed.video(channel, project=project, episode=1)
+    await seed.video(channel, project=project, episode=2)
+
+    for url in ["/api/v1/videos", "/api/v1/channels/crewone2/videos"]:
+        for item in (await client.get(url)).json()["items"]:
+            assert "next_video" not in item and "previous_video" not in item
+    page = (await client.get("/api/v1/channels/crewone2/projects/ireally")).json()
+    assert all("next_video" not in video for video in page["videos"])

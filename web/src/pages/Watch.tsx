@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import type { Video } from '../api/types'
+import type { VideoDetail } from '../api/types'
 import { getVideo, recordView } from '../api/videos'
+import EpisodeLinks from '../components/EpisodeLinks'
 import LikeButton from '../components/LikeButton'
 import { ErrorState, Loading } from '../components/States'
 import SubscribeButton from '../components/SubscribeButton'
@@ -20,13 +21,13 @@ export default function Watch() {
   // fires "playing" again, but one visit should ask the API only once.
   const reportedId = useRef<number | null>(null)
 
-  function handlePlay(video: Video) {
+  function handlePlay(video: VideoDetail) {
     if (reportedId.current === video.id) return
     reportedId.current = video.id
     recordView(video.id)
       .then((result) => {
         // Put the fresh count into the cached video, which re-renders the page.
-        queryClient.setQueryData<Video>(['video', id], (cached) =>
+        queryClient.setQueryData<VideoDetail>(['video', id], (cached) =>
           cached && { ...cached, view_count: result.view_count },
         )
       })
@@ -68,6 +69,8 @@ export default function Watch() {
           </p>
         )}
       </div>
+
+      <EpisodeLinks previous={video.previous_video} next={video.next_video} />
 
       {video.description && (
         <p className="mt-4 whitespace-pre-line text-gray-800">{video.description}</p>
