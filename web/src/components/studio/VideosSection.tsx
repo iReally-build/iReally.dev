@@ -11,7 +11,7 @@ import {
 import type { MyProject, MyVideo } from '../../api/types'
 import { textOrNull, type FormErrors } from '../../formErrors'
 import { formatViews } from '../../format'
-import { useStudioMutation } from '../../hooks/useStudioMutation'
+import { useSaveAndRefresh } from '../../hooks/useSaveAndRefresh'
 import { MY_PROJECTS_KEY, MY_VIDEOS_KEY } from '../../queryKeys'
 import {
   DANGER_BUTTON,
@@ -111,7 +111,7 @@ function AddVideoForm({ projects }: { projects: MyProject[] }) {
   const [episode, setEpisode] = useState('')
   const [added, setAdded] = useState<MyVideo | null>(null)
 
-  const add = useStudioMutation(
+  const add = useSaveAndRefresh(
     () =>
       addMyVideo({
         url,
@@ -193,7 +193,7 @@ type VideoRowProps = {
 }
 
 function VideoRow({ video, isApproved, onEdit }: VideoRowProps) {
-  const remove = useStudioMutation(() => deleteMyVideo(video.id))
+  const remove = useSaveAndRefresh(() => deleteMyVideo(video.id))
 
   function handleDelete() {
     const question = `Delete "${video.title}" from iReally? Its views and likes here are deleted too. The video on YouTube is not touched.`
@@ -253,7 +253,7 @@ function EditVideoForm({ video, projects, onDone }: EditVideoFormProps) {
   const [projectSlug, setProjectSlug] = useState(video.project?.slug ?? '')
   const [episode, setEpisode] = useState(video.episode_number?.toString() ?? '')
 
-  const save = useStudioMutation(
+  const save = useSaveAndRefresh(
     () =>
       updateMyVideo(video.id, {
         title,

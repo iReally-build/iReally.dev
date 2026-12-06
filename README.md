@@ -48,6 +48,9 @@ uv run python -m app.cli add-video --channel crewone2 --url "https://youtu.be/<i
     [--project ireally] [--episode 1]
 ```
 
+`uv run python -m app.cli set-admin --username <name>` makes a user who has signed in an admin
+(`--revoke` undoes it); admins review and approve channels at `/admin`.
+
 `create-channel` creates the owner user if it does not exist, and the channel is approved straight away.
 `add-video` reads the title and thumbnail from YouTube, so the video must be Public or Unlisted.
 

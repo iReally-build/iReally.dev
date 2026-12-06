@@ -4,8 +4,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
-from app.routers import auth, channels, health, me, studio, videos
-from app.services.errors import ConflictError, NotFoundError, ServiceError, UnauthorizedError
+from app.routers import admin, auth, channels, health, me, studio, videos
+from app.services.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ServiceError,
+    UnauthorizedError,
+)
 
 app = FastAPI(title="iReally.dev API")
 
@@ -27,6 +33,7 @@ api.include_router(channels.router)
 api.include_router(auth.router)
 api.include_router(me.router)
 api.include_router(studio.router)
+api.include_router(admin.router)
 app.include_router(api)
 
 
@@ -44,7 +51,9 @@ async def service_error_handler(request: Request, error: ServiceError) -> JSONRe
             content={"detail": str(error)},
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if isinstance(error, NotFoundError):
+    if isinstance(error, ForbiddenError):
+        status = 403
+    elif isinstance(error, NotFoundError):
         status = 404
     elif isinstance(error, ConflictError):
         status = 409

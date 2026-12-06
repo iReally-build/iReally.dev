@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Channel, User
-from app.services.errors import UnauthorizedError
+from app.services.errors import NotFoundError, UnauthorizedError
 from app.services.github import GitHubProfile
 
 
@@ -65,3 +65,13 @@ async def _release_username(session: AsyncSession, username: str, keep: User | N
     if holder is not None and holder is not keep:
         holder.username = f"{holder.username}-{holder.id}"
         await session.flush()
+
+
+async def set_admin(session: AsyncSession, username: str, is_admin: bool) -> User:
+    """Grant or revoke admin rights (admin CLI only; there is no API for this)."""
+    user = await session.scalar(select(User).where(func.lower(User.username) == username.lower()))
+    if user is None:
+        raise NotFoundError(f"No user with username '{username}' (they must sign in once first)")
+    user.is_admin = is_admin
+    await session.flush()
+    return user

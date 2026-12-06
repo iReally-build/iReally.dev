@@ -6,6 +6,8 @@ import { ApiError } from './api/client'
 import Layout from './components/Layout'
 import { NotFound } from './components/States'
 import './index.css'
+import Admin from './pages/Admin'
+import AdminChannel from './pages/AdminChannel'
 import Channel from './pages/Channel'
 import Home from './pages/Home'
 import Project from './pages/Project'
@@ -34,6 +36,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/watch/:id" element={<Watch />} />
             <Route path="/subscriptions" element={<Subscriptions />} />
             <Route path="/studio" element={<Studio />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/channels/:id" element={<AdminChannel />} />
             <Route path="/c/:slug" element={<Channel />} />
             <Route path="/c/:slug/:project" element={<Project />} />
             <Route path="*" element={<NotFound />} />

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { NO_ERRORS, toFormErrors } from '../formErrors'
 
-/** A save/delete in the Studio. On success it refetches everything, because
- *  a Studio change can show up on any public page (feed, channel, project,
- *  watch). `errors` is ready to hand to the form. */
-export function useStudioMutation<Input, Output>(
+/** A save or delete made in the Studio or the admin pages. On success it
+ *  refetches everything, because such a change can show up on any page
+ *  (feed, channel, project, watch). `errors` is ready to hand to a form. */
+export function useSaveAndRefresh<Input, Output>(
   mutationFn: (input: Input) => Promise<Output>,
   onSuccess?: (output: Output) => void,
 ) {

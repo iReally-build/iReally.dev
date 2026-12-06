@@ -18,5 +18,8 @@ export const MY_CHANNEL_KEY = [...STUDIO_KEY, 'channel']
 export const MY_PROJECTS_KEY = [...STUDIO_KEY, 'projects']
 export const MY_VIDEOS_KEY = [...STUDIO_KEY, 'videos']
 
+// Everything the admin pages load lives under this prefix.
+export const ADMIN_KEY = ['admin']
+
 /** Data that belongs to the signed-in account; dropped on sign-out. */
-export const PRIVATE_QUERY_KEYS = [FEED_KEY, SUBSCRIPTIONS_KEY, STUDIO_KEY]
+export const PRIVATE_QUERY_KEYS = [FEED_KEY, SUBSCRIPTIONS_KEY, STUDIO_KEY, ADMIN_KEY]

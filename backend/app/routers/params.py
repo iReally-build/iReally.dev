@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.models import User
 from app.services import tokens, users
-from app.services.errors import UnauthorizedError
+from app.services.errors import ForbiddenError, UnauthorizedError
 
 # Shared parameter types, so every list route pages the same way.
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -45,3 +45,13 @@ async def get_current_user(user: Annotated[User | None, Depends(get_optional_use
 # Use these as parameter types in routes: `user: CurrentUser`.
 CurrentUser = Annotated[User, Depends(get_current_user)]
 OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
+async def get_admin_user(user: CurrentUser) -> User:
+    """401 when signed out (from CurrentUser), 403 when signed in but not an admin."""
+    if not user.is_admin:
+        raise ForbiddenError("Admins only")
+    return user
+
+
+AdminUser = Annotated[User, Depends(get_admin_user)]

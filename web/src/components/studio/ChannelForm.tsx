@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { createMyChannel, updateMyChannel } from '../../api/studio'
 import type { MyChannel } from '../../api/types'
 import { textOrNull } from '../../formErrors'
-import { useStudioMutation } from '../../hooks/useStudioMutation'
+import { useSaveAndRefresh } from '../../hooks/useSaveAndRefresh'
 import { Field, FormMessage, INPUT, PRIMARY_BUTTON } from './FormParts'
 
 /** "My Channel!" -> "my-channel": a starting point for the address. */
@@ -24,7 +24,7 @@ export default function ChannelForm({ channel }: { channel?: MyChannel }) {
   const [avatarUrl, setAvatarUrl] = useState(channel?.avatar_url ?? '')
   const [saved, setSaved] = useState(false)
 
-  const save = useStudioMutation(
+  const save = useSaveAndRefresh(
     () => {
       const details = { name, bio: textOrNull(bio), avatar_url: textOrNull(avatarUrl) }
       return channel ? updateMyChannel(details) : createMyChannel({ slug, ...details })

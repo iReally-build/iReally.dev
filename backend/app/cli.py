@@ -12,6 +12,7 @@ from app.db import SessionLocal, engine
 from app.services.channels import create_channel
 from app.services.errors import ServiceError
 from app.services.projects import create_project
+from app.services.users import set_admin
 from app.services.videos import add_video
 
 
@@ -38,6 +39,10 @@ def build_parser() -> argparse.ArgumentParser:
     video.add_argument("--project", help="project slug")
     video.add_argument("--episode", type=int, help="episode number")
 
+    admin = commands.add_parser("set-admin", help="make a user an admin (or --revoke)")
+    admin.add_argument("--username", required=True)
+    admin.add_argument("--revoke", action="store_true", help="remove admin rights instead")
+
     return parser
 
 
@@ -60,6 +65,10 @@ async def run_command(session: AsyncSession, args: argparse.Namespace) -> str:
             repo_url=args.repo_url,
         )
         return f"Created project '{project.slug}' (id {project.id})"
+
+    if args.command == "set-admin":
+        user = await set_admin(session, args.username, is_admin=not args.revoke)
+        return f"'{user.username}' is {'now' if user.is_admin else 'no longer'} an admin"
 
     video = await add_video(
         session,

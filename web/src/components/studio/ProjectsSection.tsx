@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { createMyProject, deleteMyProject, listMyProjects, updateMyProject } from '../../api/studio'
 import type { MyProject } from '../../api/types'
 import { textOrNull } from '../../formErrors'
-import { useStudioMutation } from '../../hooks/useStudioMutation'
+import { useSaveAndRefresh } from '../../hooks/useSaveAndRefresh'
 import { MY_PROJECTS_KEY } from '../../queryKeys'
 import {
   DANGER_BUTTON,
@@ -55,7 +55,7 @@ export default function ProjectsSection() {
 }
 
 function ProjectRow({ project, onEdit }: { project: MyProject; onEdit: () => void }) {
-  const remove = useStudioMutation(() => deleteMyProject(project.slug))
+  const remove = useSaveAndRefresh(() => deleteMyProject(project.slug))
 
   function handleDelete() {
     const question = `Delete the project "${project.name}"? Its videos are kept, without a project.`
@@ -94,7 +94,7 @@ function ProjectForm({ project, onDone }: { project?: MyProject; onDone: () => v
   const [url, setUrl] = useState(project?.url ?? '')
   const [repoUrl, setRepoUrl] = useState(project?.repo_url ?? '')
 
-  const save = useStudioMutation(() => {
+  const save = useSaveAndRefresh(() => {
     const details = {
       name,
       description: textOrNull(description),

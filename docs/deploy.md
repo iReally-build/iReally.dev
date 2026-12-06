@@ -160,7 +160,22 @@ Videos must be Public or Unlisted on YouTube.
 Use your exact **GitHub username** for `--username`. The first time that GitHub account signs
 in on the site, it takes over this user and therefore owns the channel.
 
-### 7. Nightly backups
+### 7. Make yourself an admin
+Admins approve new channels and can remove content, at `https://ireally.dev/admin`. The only
+way to become one is this command on the Droplet, in `~/ireally`:
+
+- [ ] Sign in on the site once with GitHub (this creates your user), then:
+
+      ```sh
+      dc exec api python -m app.cli set-admin --username <your-github-username>
+      ```
+
+- [ ] Reload the site: an "Admin" link appears in the header.
+
+Add `--revoke` to take admin rights away again. Channels that creators make in the Studio wait
+under **Pending** there until you approve them; channels made with the CLI are approved at once.
+
+### 8. Nightly backups
 - [ ] On the Droplet as `deploy`, run one by hand: `~/ireally/deploy/backup.sh`.
 - [ ] Schedule it: `crontab -e`, and add
 

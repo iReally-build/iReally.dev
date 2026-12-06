@@ -1,41 +1,42 @@
-# Feature 11 — Admin
+# Feature 12 — SEO and sharing
 
 ## Goal
-An admin can approve new channels and remove content that should not be on the site.
+A link to a video, channel or project shared on LinkedIn (or anywhere else) shows the right title, description and image, and search engines can find every public page.
+
+## The problem to solve
+The site is a single-page app: every address returns the same `index.html`, and the real title appears only after JavaScript runs. LinkedIn's and most other link-preview crawlers do not run JavaScript, so today every shared link looks the same. The tags must be in the HTML the server sends.
 
 ## Scope
 Backend (`backend/`)
-- CLI: `set-admin --username <name> [--revoke]` to make a user an admin (the only way to become one).
-- Dependency `AdminUser`: 401 when signed out, 403 for a signed-in user who is not an admin.
-- Routes under `/api/v1/admin`, all admin-only:
-  - `GET /admin/channels?status=pending|approved|all&cursor=&limit=` — channels with owner username, video count and creation date; pending first is the default view (oldest first, so the queue is fair).
-  - `GET /admin/channels/{id}` — one channel with its projects and videos, visible even when unapproved, so it can be reviewed before approval.
-  - `POST /admin/channels/{id}/approve` and `POST /admin/channels/{id}/unapprove` — idempotent; unapproving hides the channel and its videos again without deleting anything.
-  - `DELETE /admin/channels/{id}` — removes the channel with its projects, videos, likes, views and subscriptions. The owner's user account stays.
-  - `DELETE /admin/videos/{id}` — removes one video from any channel.
-- Channels are addressed by id here because unapproved slugs are not public.
-- Every admin write is recorded in a new `admin_actions` table (admin user id, action, target type and id, a short description such as the channel slug or video title, created_at) in the same transaction — Alembic migration. `GET /admin/actions?cursor=&limit=` lists them, newest first.
-- Tests: each route's happy path; 401 and 403 on every route; approve making a channel and its videos public and unapprove hiding them; deletes cascading; subscriber and like data removed with their channel/video; audit rows written; idempotent approve.
+- `app/services/pages.py`: for a public path, return its page metadata — title, description, image, canonical URL, Open Graph type:
+  - `/watch/{id}` — the video title; description from the video's description, else "<channel name> on iReally.dev"; image = the video thumbnail; type `video.other`.
+  - `/c/{slug}` — channel name, bio, avatar.
+  - `/c/{slug}/{project}` — project name and description; image = the newest video's thumbnail.
+  - `/` — site name and tagline.
+  - Anything unknown, unapproved, or not public gets the site defaults and a `noindex` robots tag. Never a 500.
+- `GET /api/v1/pages/meta?path=` returns that metadata as JSON (used by the HTML route below and testable on its own).
+- An HTML route that returns the site's `index.html` with `<title>`, `meta description`, `link rel=canonical`, `og:title`, `og:description`, `og:image`, `og:url`, `og:type`, `og:site_name` and `twitter:card` filled in. Every value is HTML-escaped: titles and bios are typed by creators.
+- `GET /sitemap.xml` — the home page plus every approved channel, its projects and its videos, with `lastmod`; `GET /robots.txt` — allows everything except `/api/`, `/studio`, `/admin`, `/subscriptions`, and points to the sitemap.
+- Public URLs are built from `WEB_ORIGIN`.
+- Tests: metadata for each page type; unknown, unapproved and malformed paths; escaping of `<script>` and quotes in titles; sitemap contents (approved only) and valid XML; robots.txt.
+
+Deploy (`deploy/`)
+- Caddy sends `/`, `/watch/*`, `/c/*`, `/sitemap.xml` and `/robots.txt` to the API's HTML routes; `/assets/*` and other static files are still served directly. If the API is down, Caddy falls back to the static `index.html` so the site still loads.
+- The API gets the built `index.html` in a way that survives a deploy with new asset hashes (for example by fetching it from the Caddy container and caching it briefly); document the choice in `docs/deploy.md`.
 
 Web (`web/`)
-- `src/api/admin.ts` with one function per route.
-- `/admin` (visible only to admins; everyone else sees "Not found"):
-  - Tabs: Pending (with a count), Approved, Activity.
-  - Pending and Approved list channels with owner, video count and date; each row opens a review view showing the channel's details, projects and videos with links to the videos on YouTube.
-  - Approve / Unapprove buttons; "Delete channel" and per-video "Remove" behind a confirmation that names what will be deleted.
-  - Activity shows the audit log.
-- Header: an "Admin" link when the signed-in user is an admin.
-- The Studio's "Waiting for approval" notice disappears on the creator's next visit after approval.
-
-Docs
-- `docs/deploy.md`: how to make yourself an admin on the Droplet.
+- `index.html`: default description and Open Graph tags for the site, and a marker the API replaces.
+- `useDocumentTitle` stays for in-app navigation; no visible change.
+- A site image for the default `og:image` (simple wordmark, 1200×630) in `web/public/`.
 
 ## Out of scope
-Notifying creators by email, rejection reasons shown to creators, banning users, editing other people's content, reports from viewers, multiple admin roles.
+Server-side rendering of page content, structured data (JSON-LD), per-page social images generated on the fly, analytics, RSS, AMP.
 
 ## Acceptance checks
-- `set-admin` makes a user an admin; `/admin` then loads for them and shows "Not found" for a normal signed-in user and for a visitor; every admin route returns 403 with a normal user's token and 401 without one.
-- A channel created in the Studio appears under Pending; after Approve, its public page and its videos on the home feed are visible; after Unapprove they are hidden again.
-- Removing a video takes it off every public page; deleting a channel removes its videos from the feed and its page returns "Not found", while its owner can still sign in and create a new channel.
-- Each of those actions appears in Activity with who did it and when.
+- `curl https://localhost/watch/<id>` (in `make prod-local`, no JavaScript involved) returns HTML whose `<title>` and `og:*` tags carry that video's title, thumbnail and URL; the same for a channel and a project page.
+- A video whose title contains `"><script>alert(1)</script>` produces escaped tags and no executable script.
+- An unknown path and an unapproved channel's path return the site defaults with `noindex`, and still load the app.
+- `/sitemap.xml` is valid XML listing only approved content; `/robots.txt` points to it.
+- Stopping the API container still serves the site shell at `/`.
+- After deploying: LinkedIn's Post Inspector shows the correct preview for a video link (owner check).
 - `make test`, `make lint` and `npm run build` pass.

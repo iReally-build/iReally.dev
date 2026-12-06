@@ -19,3 +19,7 @@ class BadRequestError(ServiceError):
 
 class UnauthorizedError(ServiceError):
     """Not signed in, or the token is invalid or expired."""
+
+
+class ForbiddenError(ServiceError):
+    """Signed in, but not allowed to do this."""

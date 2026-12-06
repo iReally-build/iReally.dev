@@ -21,6 +21,11 @@ export default function Layout() {
                 <Link to="/studio" className="text-sm text-gray-700 hover:underline">
                   Studio
                 </Link>
+                {user.is_admin && (
+                  <Link to="/admin" className="text-sm text-gray-700 hover:underline">
+                    Admin
+                  </Link>
+                )}
               </>
             )}
           </div>

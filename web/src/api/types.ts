@@ -118,3 +118,38 @@ export type MyVideo = {
   published_at: string
   project: ProjectSummary | null
 }
+
+// --- Admin ------------------------------------------------------------------
+
+export type AdminChannel = {
+  id: number
+  slug: string
+  name: string
+  bio: string | null
+  avatar_url: string | null
+  is_approved: boolean
+  subscriber_count: number
+  created_at: string
+  owner_username: string
+  video_count: number
+}
+
+export type AdminChannelDetail = {
+  channel: AdminChannel
+  projects: MyProject[]
+  videos: MyVideo[]
+}
+
+/** One line of the audit log. */
+export type AdminAction = {
+  id: number
+  /** null if the admin's account no longer exists. */
+  admin_username: string | null
+  action: string
+  target_type: string
+  target_id: number
+  description: string
+  created_at: string
+}
+
+export type ChannelStatus = 'pending' | 'approved' | 'all'
