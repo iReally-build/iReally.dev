@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     # Signs our login tokens. Anyone who knows it can sign in as any user.
     jwt_secret: str
 
+    # Where the API fetches the website's index.html, to fill in page titles
+    # and link-preview tags (services/page_html.py). Only set in production,
+    # where Caddy serves the built site; without it those routes answer 503.
+    index_html_url: str | None = None
+
     @property
     def secure_cookies(self) -> bool:
         """Browsers only send Secure cookies over HTTPS, so use them in

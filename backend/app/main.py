@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
-from app.routers import admin, auth, channels, health, me, studio, videos
+from app.routers import admin, auth, channels, health, me, pages, studio, videos
 from app.services.errors import (
     ConflictError,
     ForbiddenError,
@@ -34,6 +34,7 @@ api.include_router(auth.router)
 api.include_router(me.router)
 api.include_router(studio.router)
 api.include_router(admin.router)
+api.include_router(pages.router)
 app.include_router(api)
 
 

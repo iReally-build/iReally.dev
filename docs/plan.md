@@ -68,7 +68,7 @@ Milestone B — Accounts and engagement
 Milestone C — Other developers
 - [x] 10 Studio: create channel, manage projects, add/edit/remove videos
 - [x] 11 Admin: approve channels, remove content
-- [ ] 12 SEO and sharing: page titles, Open Graph tags, sitemap (so LinkedIn links preview well)
+- [x] 12 SEO and sharing: page titles, Open Graph tags, sitemap (so LinkedIn links preview well)
 
 Milestone D — Mobile
 - [ ] 13 Expo app: feed, watch, channel

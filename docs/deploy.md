@@ -3,8 +3,9 @@
 One DigitalOcean Droplet runs everything with Docker Compose:
 
 ```
-internet ──> Caddy (ports 80/443, HTTPS, static website)
-                └─ /api/* ──> API (FastAPI) ──> Postgres
+internet ──> Caddy (ports 80/443, HTTPS, static files)
+                ├─ /api/*            ──> API (FastAPI) ──> Postgres
+                └─ pages (/watch/3)  ──> API fills the title and preview tags into index.html
 ```
 
 - `deploy/docker-compose.prod.yml` — the three containers.
@@ -186,6 +187,25 @@ under **Pending** there until you approve them; channels made with the CLI are a
 Dumps go to `~/backups` and are deleted after 14 days. They live on the same Droplet, so they
 protect against mistakes, not against losing the Droplet. Copy one to your own machine now and
 then: `scp deploy@<ip>:backups/<file> .`
+
+## How pages get their title and link preview
+
+The website is one `index.html` plus JavaScript, and crawlers that build link previews
+(LinkedIn, Slack) do not run JavaScript. So Caddy serves real files itself (`/assets/*`,
+images) and sends every other address to the API, which returns `index.html` with that page's
+`<title>`, description and Open Graph tags filled in. `/sitemap.xml` and `/robots.txt` come
+from the API too.
+
+- The API gets `index.html` from Caddy over an internal port (`http://caddy:8080`, not
+  published to the internet), set as `INDEX_HTML_URL` in `docker-compose.prod.yml`. It fetches
+  it on every page request and keeps no copy, so after a deploy it can never hand out an old
+  `index.html` that points at JavaScript files which no longer exist.
+- If the API is down or answers with an error, Caddy serves the plain `index.html` itself. The
+  site still loads; only the page-specific tags are missing until the API is back.
+- Check a page the way a crawler sees it: `curl -s https://ireally.dev/watch/1 | grep og:`.
+  For a real preview, paste a link into LinkedIn's Post Inspector
+  (https://www.linkedin.com/post-inspector/). LinkedIn remembers previews for about a week;
+  the inspector refreshes them.
 
 ## Part 2 — Day to day
 

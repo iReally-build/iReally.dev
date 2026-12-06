@@ -13,22 +13,69 @@
 		reverse_proxy api:8000
 	}
 
-	# The website: static files built by Vite.
-	handle {
-		root * /srv
+	handle /sitemap.xml {
+		rewrite * /api/v1/pages/sitemap.xml
+		reverse_proxy api:8000
+	}
+	handle /robots.txt {
+		rewrite * /api/v1/pages/robots.txt
+		reverse_proxy api:8000
+	}
 
+	# Files built by Vite (JavaScript, CSS, images) are served directly.
+	root * /srv
+	@static file
+	handle @static {
 		# Files in /assets have a hash in their name, so they never change
 		# and browsers may keep them for a year.
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
-
-		# React Router handles paths like /watch/3 in the browser. There is
-		# no such file on disk, so serve index.html and let the app route.
-		try_files {path} /index.html
 		file_server
+	}
+
+	# Everything else is a page of the app, such as /watch/3. Link-preview
+	# crawlers do not run JavaScript, so the API answers: it returns
+	# index.html with that page's own title and preview tags filled in
+	# (/watch/3 is answered by /api/v1/pages/html/watch/3). The app then
+	# starts in the browser as before.
+	handle {
+		rewrite * /api/v1/pages/html{path}
+		reverse_proxy api:8000 {
+			# The API answered with an error: serve the plain index.html.
+			@failed status 5xx
+			handle_response @failed {
+				rewrite * /index.html
+				file_server
+			}
+		}
+	}
+
+	# The API did not answer at all (stopped or restarting). For a page,
+	# serve the plain index.html so the site still loads, only without
+	# page-specific tags. By now the path is the rewritten one from above.
+	# The API did not answer at all (stopped or restarting). For a page,
+	# serve the plain index.html so the site still loads, only without
+	# page-specific tags. Here {path} is the address the visitor asked for,
+	# not the rewritten one.
+	handle_errors 502 503 504 {
+		@page not path /api/* /sitemap.xml /robots.txt
+		handle @page {
+			rewrite * /index.html
+			file_server {
+				status 200
+			}
+		}
 	}
 }
 
 www.{$SITE_ADDRESS} {
 	redir https://{$SITE_ADDRESS}{uri} permanent
+}
+
+# For the API only: it fetches the built index.html from here to fill in
+# page titles. Port 8080 is not published (see docker-compose.prod.yml),
+# so only containers in this stack can reach it.
+http://:8080 {
+	root * /srv
+	file_server
 }

@@ -1,42 +1,36 @@
-# Feature 12 — SEO and sharing
+# Feature 13 — Expo app: feed, watch, channel
 
 ## Goal
-A link to a video, channel or project shared on LinkedIn (or anywhere else) shows the right title, description and image, and search engines can find every public page.
-
-## The problem to solve
-The site is a single-page app: every address returns the same `index.html`, and the real title appears only after JavaScript runs. LinkedIn's and most other link-preview crawlers do not run JavaScript, so today every shared link looks the same. The tags must be in the HTML the server sends.
+A phone app, running in Expo Go, where a visitor can browse the feed, open a channel or project, and watch a video. Read-only: no sign-in yet.
 
 ## Scope
+Mobile (`mobile/`)
+- New Expo project with TypeScript and Expo Router (file-based routes), TanStack Query for data. Keep dependencies few; prefer packages from the Expo SDK.
+- `src/api/`: the only place that calls the API (same rule as the web app). `client.ts` with a `get()` helper reading `EXPO_PUBLIC_API_URL`; `types.ts` with the Video, Channel, Project and Page types (copied from `web/src/api/types.ts`, public fields only); one function per endpoint used.
+- Screens:
+  - Home: Popular / New switch, a list of video cards (thumbnail, title, channel name, views), loading more as you scroll, pull to refresh.
+  - Watch: the YouTube player (`react-native-youtube-iframe`, which needs `react-native-webview`), title, view and like counts, channel name linking to the channel, project and episode when set, description. Records a view when playback starts, exactly like the web app (`POST /videos/{id}/view`, once per screen visit).
+  - Channel: name, avatar, bio, subscriber count, and its videos (paged).
+  - Project: name, description, links (opened in the phone's browser), and its videos in episode order.
+- Loading, empty, error (with Retry) and "Not found" states on every screen.
+- Deep links: the app scheme `ireally://` opens `watch/<id>`, `c/<slug>` and `c/<slug>/<project>`, matching the website's addresses.
+- Small shared pieces: `VideoCard`, `formatCount` (same output as the web's), a screen-state component.
+
 Backend (`backend/`)
-- `app/services/pages.py`: for a public path, return its page metadata — title, description, image, canonical URL, Open Graph type:
-  - `/watch/{id}` — the video title; description from the video's description, else "<channel name> on iReally.dev"; image = the video thumbnail; type `video.other`.
-  - `/c/{slug}` — channel name, bio, avatar.
-  - `/c/{slug}/{project}` — project name and description; image = the newest video's thumbnail.
-  - `/` — site name and tagline.
-  - Anything unknown, unapproved, or not public gets the site defaults and a `noindex` robots tag. Never a 500.
-- `GET /api/v1/pages/meta?path=` returns that metadata as JSON (used by the HTML route below and testable on its own).
-- An HTML route that returns the site's `index.html` with `<title>`, `meta description`, `link rel=canonical`, `og:title`, `og:description`, `og:image`, `og:url`, `og:type`, `og:site_name` and `twitter:card` filled in. Every value is HTML-escaped: titles and bios are typed by creators.
-- `GET /sitemap.xml` — the home page plus every approved channel, its projects and its videos, with `lastmod`; `GET /robots.txt` — allows everything except `/api/`, `/studio`, `/admin`, `/subscriptions`, and points to the sitemap.
-- Public URLs are built from `WEB_ORIGIN`.
-- Tests: metadata for each page type; unknown, unapproved and malformed paths; escaping of `<script>` and quotes in titles; sitemap contents (approved only) and valid XML; robots.txt.
+- No new routes. If the app, running on a phone, cannot reach the API because of configuration (for example the dev server listening only on localhost), fix that in the Makefile or docs, not with new code paths.
 
-Deploy (`deploy/`)
-- Caddy sends `/`, `/watch/*`, `/c/*`, `/sitemap.xml` and `/robots.txt` to the API's HTML routes; `/assets/*` and other static files are still served directly. If the API is down, Caddy falls back to the static `index.html` so the site still loads.
-- The API gets the built `index.html` in a way that survives a deploy with new asset hashes (for example by fetching it from the Caddy container and caching it briefly); document the choice in `docs/deploy.md`.
-
-Web (`web/`)
-- `index.html`: default description and Open Graph tags for the site, and a marker the API replaces.
-- `useDocumentTitle` stays for in-app navigation; no visible change.
-- A site image for the default `og:image` (simple wordmark, 1200×630) in `web/public/`.
+Docs
+- `README.md`: "Run the mobile app" — install, set `EXPO_PUBLIC_API_URL` to the computer's LAN address (a phone cannot reach `localhost`), `make mobile`, open in Expo Go; and how to point it at `https://ireally.dev/api/v1`.
+- `Makefile`: `mobile` target. `.env.example`: `EXPO_PUBLIC_API_URL`.
+- `make lint` also type-checks `mobile/`.
 
 ## Out of scope
-Server-side rendering of page content, structured data (JSON-LD), per-page social images generated on the fly, analytics, RSS, AMP.
+Sign-in, likes, subscriptions and the subscriptions feed (feature 14); Studio and admin; push notifications; store builds (EAS), app icons and splash art beyond the Expo defaults; offline support; tablets and the web target of Expo.
 
 ## Acceptance checks
-- `curl https://localhost/watch/<id>` (in `make prod-local`, no JavaScript involved) returns HTML whose `<title>` and `og:*` tags carry that video's title, thumbnail and URL; the same for a channel and a project page.
-- A video whose title contains `"><script>alert(1)</script>` produces escaped tags and no executable script.
-- An unknown path and an unapproved channel's path return the site defaults with `noindex`, and still load the app.
-- `/sitemap.xml` is valid XML listing only approved content; `/robots.txt` points to it.
-- Stopping the API container still serves the site shell at `/`.
-- After deploying: LinkedIn's Post Inspector shows the correct preview for a video link (owner check).
-- `make test`, `make lint` and `npm run build` pass.
+- `make mobile` starts Expo; the app opens in Expo Go (or the iOS simulator) against the local API and against production.
+- Home lists videos, switches between Popular and New, loads the next page on scroll, and refreshes on pull.
+- Tapping a video plays it; its view count goes up by one after playback starts, and not again when the same screen is replayed within 24 hours.
+- Channel and project screens show the same content as the website's pages; an unknown channel shows "Not found".
+- With the API stopped, every screen shows an error with a working Retry.
+- `npx tsc --noEmit` in `mobile/`, `make test` and `make lint` pass.
