@@ -61,7 +61,7 @@ Milestone A — Dane's videos live at ireally.dev (no logins yet)
 - [x] 06 Deploy: Dockerfiles, production Compose, Caddy, Droplet setup, Namecheap DNS, deploy script
 
 Milestone B — Accounts and engagement
-- [ ] 07 GitHub login, JWT, `/me`, web sign-in
+- [x] 07 GitHub login, JWT, `/me`, web sign-in
 - [ ] 08 Likes
 - [ ] 09 Subscriptions + subscriptions feed
 

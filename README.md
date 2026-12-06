@@ -15,6 +15,7 @@ Needs: Docker, [uv](https://docs.astral.sh/uv/), Node 20.19+.
 
 ```sh
 cp .env.example .env   # once; edit if port 5432 is already in use
+                       # sign-in also needs a GitHub OAuth App: see the comments in .env
 
 make db       # start Postgres 16 in Docker
 make migrate  # create/update the tables (run again after pulling new migrations)

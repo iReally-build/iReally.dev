@@ -59,3 +59,13 @@ export type ViewResult = {
   /** False when this viewer already counted in the last 24 hours. */
   counted: boolean
 }
+
+export type CurrentUser = {
+  id: number
+  username: string
+  display_name: string | null
+  avatar_url: string | null
+  is_admin: boolean
+  /** Slug of the channel this user owns, if any. */
+  channel_slug: string | null
+}

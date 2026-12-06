@@ -15,3 +15,7 @@ class ConflictError(ServiceError):
 
 class BadRequestError(ServiceError):
     pass
+
+
+class UnauthorizedError(ServiceError):
+    """Not signed in, or the token is invalid or expired."""

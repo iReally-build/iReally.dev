@@ -24,10 +24,12 @@ lint:
 	cd web && npm run lint
 
 # The production stack (Caddy + API + Postgres) on this machine, at
-# https://localhost. Every variable is set here because `export` above would
+# https://localhost. GitHub sign-in does not work here (placeholder OAuth app). Every variable is set here because `export` above would
 # otherwise leak the development .env into the production containers.
 PROD_LOCAL = SITE_ADDRESS=localhost WEB_ORIGIN=https://localhost TRUSTED_PROXY=true \
 	POSTGRES_PASSWORD=local-only VIEW_HASH_SALT=local-only \
+	GITHUB_CLIENT_ID=local-only GITHUB_CLIENT_SECRET=local-only \
+	JWT_SECRET=local-only-secret-of-at-least-32-characters \
 	DATABASE_URL=postgresql+asyncpg://ireally:local-only@db:5432/ireally \
 	docker compose -f deploy/docker-compose.prod.yml
 

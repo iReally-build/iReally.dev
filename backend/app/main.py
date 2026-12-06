@@ -3,8 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.routers import channels, health, videos
-from app.services.errors import ConflictError, NotFoundError, ServiceError
+from app.routers import auth, channels, health, me, videos
+from app.services.errors import ConflictError, NotFoundError, ServiceError, UnauthorizedError
 
 app = FastAPI(title="iReally.dev API")
 
@@ -23,6 +23,8 @@ api = APIRouter(prefix="/api/v1")
 api.include_router(health.router)
 api.include_router(videos.router)
 api.include_router(channels.router)
+api.include_router(auth.router)
+api.include_router(me.router)
 app.include_router(api)
 
 
@@ -33,6 +35,13 @@ async def service_error_handler(request: Request, error: ServiceError) -> JSONRe
     Services raise plain Python exceptions and know nothing about HTTP;
     the body has the same shape as FastAPI's own errors: {"detail": ...}.
     """
+    if isinstance(error, UnauthorizedError):
+        # The header tells clients which kind of credentials this API expects.
+        return JSONResponse(
+            status_code=401,
+            content={"detail": str(error)},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if isinstance(error, NotFoundError):
         status = 404
     elif isinstance(error, ConflictError):

@@ -116,6 +116,27 @@ alias dc='docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.en
   The database keeps the password it was first started with. To change it later you must
   change it inside Postgres too (`ALTER USER`), not only in this file.
 
+- [ ] Create the production GitHub OAuth App: GitHub → Settings → Developer settings →
+      OAuth Apps → New OAuth App.
+
+      | Field | Value |
+      |---|---|
+      | Homepage URL | `https://ireally.dev` |
+      | Authorization callback URL | `https://ireally.dev/api/v1/auth/github/callback` |
+
+  Then "Generate a new client secret", and put both values and a token-signing secret into
+  `deploy/.env.prod`:
+
+      ```sh
+      nano deploy/.env.prod     # set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET
+      sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" deploy/.env.prod
+      grep -c change-me deploy/.env.prod   # must print 0
+      ```
+
+  Local development uses a second OAuth App with the callback
+  `http://localhost:8000/api/v1/auth/github/callback`; its values go in the repo-root `.env`.
+  Changing `JWT_SECRET` later signs everyone out.
+
 ### 5. First deploy
 - [ ] From **your own machine**, in the repo: `deploy/deploy.sh deploy@<ip>`.
       The first run builds the images and takes a few minutes. It ends with
@@ -135,6 +156,9 @@ dc exec api python -m app.cli add-video --channel <channel> --project <project> 
 ```
 
 Videos must be Public or Unlisted on YouTube.
+
+Use your exact **GitHub username** for `--username`. The first time that GitHub account signs
+in on the site, it takes over this user and therefore owns the channel.
 
 ### 7. Nightly backups
 - [ ] On the Droplet as `deploy`, run one by hand: `~/ireally/deploy/backup.sh`.

@@ -17,5 +17,17 @@ class Settings(BaseSettings):
     # sets X-Forwarded-For. Anywhere else a client could fake that header.
     trusted_proxy: bool = False
 
+    # The GitHub OAuth App used for "Sign in with GitHub".
+    github_client_id: str
+    github_client_secret: str
+    # Signs our login tokens. Anyone who knows it can sign in as any user.
+    jwt_secret: str
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Browsers only send Secure cookies over HTTPS, so use them in
+        production but not on http://localhost."""
+        return self.web_origin.startswith("https://")
+
 
 settings = Settings()

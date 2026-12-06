@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 
 from app.config import settings
-from app.routers.params import Cursor, Id, Limit, Session
+from app.routers.params import Cursor, Id, Limit, OptionalUser, Session
 from app.schemas.common import Page
 from app.schemas.video import VideoOut, ViewResult
 from app.services import videos, views
@@ -24,8 +24,14 @@ async def get_video(session: Session, video_id: Id):
 
 
 @router.post("/{video_id}/view", response_model=ViewResult)
-async def record_view(session: Session, request: Request, video_id: Id):
-    viewer_hash = views.make_viewer_hash(client_ip(request), request.headers.get("user-agent", ""))
+async def record_view(session: Session, request: Request, user: OptionalUser, video_id: Id):
+    if user:
+        # A signed-in viewer is one viewer on every device and network.
+        viewer_hash = views.user_viewer_id(user.id)
+    else:
+        viewer_hash = views.make_viewer_hash(
+            client_ip(request), request.headers.get("user-agent", "")
+        )
     view_count, counted = await views.record_view(session, video_id, viewer_hash)
     # Services never commit; this request owns the transaction.
     await session.commit()

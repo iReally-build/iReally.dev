@@ -21,6 +21,12 @@ def make_viewer_hash(ip: str, user_agent: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def user_viewer_id(user_id: int) -> str:
+    """The viewer identity of a signed-in user. The "user:" prefix can never
+    collide with an anonymous hash, which is 64 hex characters."""
+    return f"user:{user_id}"
+
+
 async def record_view(session: AsyncSession, video_id: int, viewer_hash: str) -> tuple[int, bool]:
     """Count a view unless this viewer already counted in the last 24 hours.
 
