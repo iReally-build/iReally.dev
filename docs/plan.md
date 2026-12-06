@@ -1,0 +1,77 @@
+# iReally.dev — Master Plan
+
+## What it is
+A site where developers who build in public keep their long-form videos and projects.
+Short clips go to LinkedIn/YouTube; the full story lives here. Dane's crewone2 series is channel #1;
+other developers can open channels later.
+
+## Decisions
+| Topic | Decision | Why |
+|---|---|---|
+| Video hosting | YouTube embeds only; we store the YouTube ID | No storage, bandwidth, or transcoding cost. Videos can be Unlisted on YouTube and still play here. |
+| Video metadata | Fetched from YouTube oEmbed when a video is added (title, thumbnail) | No API key needed |
+| Views | Counted by us when playback starts on our site; one per viewer per video per 24h | Reflects iReally traffic, not YouTube's number |
+| Popularity | Home feed sorted by view count, newest as tiebreak (time-decay later) | Matches "most popular first" |
+| Auth | GitHub OAuth; API issues its own JWT (access + refresh) | Audience is developers; no passwords to store; same tokens work for mobile |
+| Channels | One channel per user to start | Simple; can relax later |
+| New creators | Channels need admin approval before going public | Keeps spam out |
+| Deploy | One DigitalOcean Droplet, Docker Compose: Caddy (auto-HTTPS) + API + Postgres; web built to static files served by Caddy | Cheap, one box, easy to reason about |
+| DNS | Namecheap A records for `ireally.dev` and `www` -> Droplet IP | `.dev` requires HTTPS; Caddy handles certs |
+| Repo | Monorepo: `backend/`, `web/`, `mobile/` | One place, one plan |
+
+## Stack
+- Backend: Python 3.12, FastAPI, SQLAlchemy 2.0 async, Alembic, Postgres 16, uv, pytest, ruff
+- Web: React, Vite, TypeScript, React Router, TanStack Query, Tailwind
+- Mobile: Expo (React Native), TypeScript
+- Local dev: Docker Compose for Postgres; API and web run natively
+
+## Data model
+- `users` — id, github_id, username, display_name, avatar_url, is_admin, created_at
+- `channels` — id, owner_id -> users, slug (unique), name, bio, avatar_url, is_approved, subscriber_count, created_at
+- `projects` — id, channel_id, slug, name, description, url, repo_url, created_at (unique: channel_id + slug)
+- `videos` — id, channel_id, project_id (nullable), youtube_id, title, description, thumbnail_url,
+  episode_number (nullable), view_count, like_count, published_at, created_at
+- `likes` — user_id, video_id (composite PK)
+- `subscriptions` — user_id, channel_id (composite PK)
+- `video_views` — id, video_id, viewer_hash (user id, or salted hash of IP + user agent), created_at
+
+`view_count`, `like_count`, `subscriber_count` are stored counters updated in the same transaction
+as the row they count, so feeds never need COUNT queries.
+
+## API (all under /api/v1)
+- `GET /health`
+- `GET /videos?sort=popular|new&cursor=` · `GET /videos/{id}` · `POST /videos/{id}/view`
+- `GET /channels/{slug}` · `GET /channels/{slug}/videos` · `GET /channels/{slug}/projects/{slug}`
+- `GET /auth/github/login` · `GET /auth/github/callback` · `POST /auth/refresh` · `GET /me`
+- `PUT|DELETE /videos/{id}/like` · `PUT|DELETE /channels/{slug}/subscription` · `GET /me/feed`
+- `POST|PATCH /me/channel` · `POST|PATCH|DELETE /me/projects` · `POST|PATCH|DELETE /me/videos`
+- `GET /admin/channels?pending` · `POST /admin/channels/{id}/approve`
+
+## Web pages
+`/` popular feed · `/watch/:id` player, like, subscribe · `/c/:slug` channel · `/c/:slug/:project` project
+· `/subscriptions` · `/studio` creator dashboard · `/admin`
+
+## Roadmap
+Milestone A — Dane's videos live at ireally.dev (no logins yet)
+- [x] 01 Scaffold: backend skeleton + health, Postgres in Compose, Alembic, web skeleton, lint/test setup
+- [ ] 02 Data model: all tables, first migration, CLI to create a channel/project and add a video by YouTube URL
+- [ ] 03 Public read API: popular/new feed, video detail, channel, project
+- [ ] 04 Web public pages: home feed, watch page with YouTube embed, channel and project pages
+- [ ] 05 View counting: record on playback start, 24h dedupe, show counts
+- [ ] 06 Deploy: Dockerfiles, production Compose, Caddy, Droplet setup, Namecheap DNS, deploy script
+
+Milestone B — Accounts and engagement
+- [ ] 07 GitHub login, JWT, `/me`, web sign-in
+- [ ] 08 Likes
+- [ ] 09 Subscriptions + subscriptions feed
+
+Milestone C — Other developers
+- [ ] 10 Studio: create channel, manage projects, add/edit/remove videos
+- [ ] 11 Admin: approve channels, remove content
+- [ ] 12 SEO and sharing: page titles, Open Graph tags, sitemap (so LinkedIn links preview well)
+
+Milestone D — Mobile
+- [ ] 13 Expo app: feed, watch, channel
+- [ ] 14 Mobile login, like, subscribe
+
+Later: search, tags, comments, new-video emails, RSS, time-decayed ranking.

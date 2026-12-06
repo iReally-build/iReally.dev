@@ -1,0 +1,21 @@
+# Local development only: just Postgres. The API and web app run natively.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ireally
+      POSTGRES_PASSWORD: ireally
+      POSTGRES_DB: ireally
+    ports:
+      # Host port defaults to 5432; set POSTGRES_PORT in .env if that is taken.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ireally"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
