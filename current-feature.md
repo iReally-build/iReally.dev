@@ -1,27 +1,32 @@
-# Feature 04 — Web public pages
+# Feature 05 — View counting
 
 ## Goal
-A visitor can browse the site: a home feed of videos, a watch page that plays the YouTube embed, and channel and project pages.
+A view is recorded when a visitor starts playing a video on iReally, at most once per viewer per video per 24 hours, and the counts shown on the site reflect it.
 
 ## Scope
+Backend (`backend/`)
+- `POST /api/v1/videos/{id}/view` — records a view and returns `{"view_count": <current count>, "counted": true|false}`. 404 for an unknown video or one from an unapproved channel.
+- `app/services/views.py`:
+  - `viewer_hash` = SHA-256 of a secret salt + client IP + User-Agent (there are no logged-in users yet; the plan's "user id" case arrives with feature 07).
+  - If a `video_views` row exists for this video and hash in the last 24 hours, do nothing (`counted: false`).
+  - Otherwise insert the `video_views` row and increment `videos.view_count` in the same transaction, using an atomic `UPDATE ... SET view_count = view_count + 1` (never read-then-write).
+  - Two simultaneous requests from the same viewer must not both count.
+- Client IP: taken from the connection; when `TRUSTED_PROXY=true`, from the first address in `X-Forwarded-For` instead (needed behind Caddy in feature 06). Off by default so the header cannot be spoofed in other setups.
+- New settings `VIEW_HASH_SALT` and `TRUSTED_PROXY`, added to `.env.example`.
+- Migration: index on `video_views (video_id, viewer_hash, created_at)` for the dedupe lookup.
+- Tests: first view counts; repeat within 24h does not; repeat after 24h does; different viewers both count; different videos count separately; unknown and unapproved videos are 404; the raw IP is never stored.
+
 Web (`web/`)
-- `src/api/`: types matching the API responses and one function per route (`listVideos`, `getVideo`, `getChannel`, `listChannelVideos`, `getProject`). `client.ts` throws an error that carries the HTTP status so pages can tell 404 from other failures.
-- Shared pieces in `src/components/`: site layout (header with the iReally.dev name linking home), `VideoCard` (thumbnail, title, channel name, view count, linking to the watch page), `VideoGrid`, and loading / error / not-found states.
-- Pages (React Router):
-  - `/` — feed with a Popular / New switch (kept in the URL as `?sort=`), and a "Load more" button using `next_cursor` (TanStack `useInfiniteQuery`).
-  - `/watch/:id` — YouTube embed (`youtube-nocookie.com/embed/<youtube_id>`, responsive 16:9), title, view count, channel link, and project link + episode number when present.
-  - `/c/:slug` — channel name, bio, avatar, and its videos (newest first, "Load more").
-  - `/c/:slug/:project` — project name, description, site and repo links, and its videos in episode order.
-  - Any other path, and any 404 from the API, shows a "Not found" page.
-- Each page sets `document.title`.
-- Responsive grid: one column on phones up to four on wide screens.
-- The health status moves off the home page (the API route stays).
+- `src/api/videos.ts`: `recordView(id)` (add a `post()` helper to `client.ts`).
+- Watch page: load the player through the YouTube IFrame Player API so playback start can be detected; call `recordView` once per page visit when the video first starts playing, then show the returned count.
+- A failed view request is ignored silently — it must never interrupt playback or show an error.
 
 ## Out of scope
-View counting, login, like and subscribe buttons, studio, admin, search, SEO/Open Graph tags, backend changes.
+Logged-in viewer identity, bot filtering, rate limiting, analytics or per-day charts, time-decayed ranking, cleaning up old `video_views` rows.
 
 ## Acceptance checks
-- With a channel, a project and a few videos added through the CLI: the home page lists them, the Popular / New switch reorders them, and "Load more" appears only when there is another page.
-- Clicking a card opens the watch page and the video plays; its channel and project links lead to pages listing the right videos, with project videos in episode order.
-- `/watch/999999`, `/c/nope` and `/some/unknown/path/here` each show "Not found"; stopping the API shows an error state, not a blank page.
-- `make lint` passes and `npm run build` succeeds with no TypeScript errors.
+- Opening a watch page does not change the count; pressing play raises it by one and the page shows the new number.
+- Reloading and playing again within 24 hours does not raise it; a request with a different User-Agent does.
+- 20 parallel `POST /videos/{id}/view` requests from one viewer raise the count by exactly one.
+- The home feed's Popular order reflects the new counts.
+- `make test` and `make lint` pass; `npm run build` succeeds.

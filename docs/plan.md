@@ -56,7 +56,7 @@ Milestone A — Dane's videos live at ireally.dev (no logins yet)
 - [x] 01 Scaffold: backend skeleton + health, Postgres in Compose, Alembic, web skeleton, lint/test setup
 - [x] 02 Data model: all tables, first migration, CLI to create a channel/project and add a video by YouTube URL
 - [x] 03 Public read API: popular/new feed, video detail, channel, project
-- [ ] 04 Web public pages: home feed, watch page with YouTube embed, channel and project pages
+- [x] 04 Web public pages: home feed, watch page with YouTube embed, channel and project pages
 - [ ] 05 View counting: record on playback start, 24h dedupe, show counts
 - [ ] 06 Deploy: Dockerfiles, production Compose, Caddy, Droplet setup, Namecheap DNS, deploy script
 

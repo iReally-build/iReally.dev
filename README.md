@@ -22,7 +22,7 @@ make web      # web app on http://localhost:5173 (in its own terminal)
 ```
 
 Check the API: `curl localhost:8000/api/v1/health` returns `{"status":"ok","db":true}`.
-The home page at http://localhost:5173 shows the same health status.
+The home page at http://localhost:5173 shows the video feed (empty until you add content, below).
 Every API route is listed, and can be tried, at http://localhost:8000/docs.
 
 ```sh

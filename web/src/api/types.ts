@@ -1,0 +1,55 @@
+// Shapes of the API's JSON responses (see backend/app/schemas/).
+
+export type ChannelSummary = {
+  slug: string
+  name: string
+  avatar_url: string | null
+}
+
+export type Channel = ChannelSummary & {
+  bio: string | null
+  subscriber_count: number
+  created_at: string
+}
+
+export type ProjectSummary = {
+  slug: string
+  name: string
+}
+
+export type Video = {
+  id: number
+  youtube_id: string
+  title: string
+  description: string | null
+  thumbnail_url: string | null
+  episode_number: number | null
+  view_count: number
+  like_count: number
+  published_at: string
+  channel: ChannelSummary
+  project: ProjectSummary | null
+}
+
+export type Project = {
+  slug: string
+  name: string
+  description: string | null
+  url: string | null
+  repo_url: string | null
+  created_at: string
+  channel: ChannelSummary
+}
+
+export type ProjectWithVideos = {
+  project: Project
+  videos: Video[]
+}
+
+/** One page of a list; pass next_cursor back to get the following page. */
+export type Page<T> = {
+  items: T[]
+  next_cursor: string | null
+}
+
+export type VideoSort = 'popular' | 'new'
