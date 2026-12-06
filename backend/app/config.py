@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # Signs our login tokens. Anyone who knows it can sign in as any user.
     jwt_secret: str
 
+    # App addresses a phone sign-in may end at, separated by commas. The
+    # built app uses ireally://; Expo Go, in development, uses exp://.
+    mobile_redirect_prefixes: str = "ireally://"
+
     # Where the API fetches the website's index.html, to fill in page titles
     # and link-preview tags (services/page_html.py). Only set in production,
     # where Caddy serves the built site; without it those routes answer 503.

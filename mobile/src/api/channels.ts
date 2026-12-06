@@ -1,5 +1,5 @@
-import { get } from './client'
-import type { Channel, Page, ProjectWithVideos, Video } from './types'
+import { del, get, put } from './client'
+import type { Channel, Page, ProjectWithVideos, SubscriptionResult, Video } from './types'
 
 export function getChannel(slug: string): Promise<Channel> {
   return get<Channel>(`/channels/${encodeURIComponent(slug)}`)
@@ -13,4 +13,12 @@ export function getProject(channelSlug: string, projectSlug: string): Promise<Pr
   const channel = encodeURIComponent(channelSlug)
   const project = encodeURIComponent(projectSlug)
   return get<ProjectWithVideos>(`/channels/${channel}/projects/${project}`)
+}
+
+export function subscribe(slug: string): Promise<SubscriptionResult> {
+  return put<SubscriptionResult>(`/channels/${encodeURIComponent(slug)}/subscription`)
+}
+
+export function unsubscribe(slug: string): Promise<SubscriptionResult> {
+  return del<SubscriptionResult>(`/channels/${encodeURIComponent(slug)}/subscription`)
 }

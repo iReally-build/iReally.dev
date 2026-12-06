@@ -56,7 +56,8 @@ uv run python -m app.cli add-video --channel crewone2 --url "https://youtu.be/<i
 
 ## Run the mobile app
 
-The phone app lives in `mobile/` (Expo). So far it is read-only: feed, watch, channel, project.
+The phone app lives in `mobile/` (Expo): feed, watch, channel and project screens, GitHub
+sign-in, likes, subscriptions and the subscriptions feed.
 
 1. Install **Expo Go** on your phone (App Store or Google Play).
 2. Tell the app where the API is, in `.env`. A phone cannot reach `localhost` (that is the
@@ -76,6 +77,26 @@ The phone app lives in `mobile/` (Expo). So far it is read-only: feed, watch, ch
 
 The address is read when the app is bundled: after changing it, stop `make mobile` and start it
 again.
+
+### Signing in from the app
+
+Sign-in opens GitHub in the phone's browser and comes back to the app. Two things must be
+right for that round trip in development:
+
+- **The API must allow the app's return address.** Expo Go uses addresses that start with
+  `exp://`, so add this line to `.env` and restart `make api`:
+
+  ```sh
+  MOBILE_REDIRECT_PREFIXES=ireally://,exp://
+  ```
+
+- **GitHub sends the browser to the callback address of the OAuth App**, which for the
+  development app is `http://localhost:8000/...`. In a simulator on this computer that works.
+  On a real phone `localhost` is the phone, so sign-in cannot finish there: either test
+  sign-in in a simulator, or temporarily change the development OAuth App's callback to
+  `http://<computer-address>:8000/api/v1/auth/github/callback` (and change it back).
+
+Everything else in the app works on a real phone without signing in.
 
 The app's screens use the website's paths, so links open the matching screen. In Expo Go:
 `npx uri-scheme open "exp://<computer-address>:8081/--/watch/1" --ios`. A built app (not Expo

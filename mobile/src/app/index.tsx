@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { Link } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { VideoSort } from '../api/types'
@@ -40,6 +41,9 @@ export default function Home() {
           </Pressable>
         )
       })}
+      <Link href="/subscriptions" style={styles.subscriptions}>
+        Subscriptions
+      </Link>
     </View>
   )
 
@@ -47,7 +51,9 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  sorts: { flexDirection: 'row', gap: 8, padding: 16 },
+  sorts: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 },
+  // marginLeft: 'auto' pushes this link to the right edge of the row.
+  subscriptions: { marginLeft: 'auto', fontSize: 14, color: colors.link },
   sort: { borderRadius: 999, backgroundColor: colors.faint, paddingHorizontal: 16, paddingVertical: 7 },
   sortSelected: { backgroundColor: colors.text },
   sortText: { fontSize: 14, color: colors.text },

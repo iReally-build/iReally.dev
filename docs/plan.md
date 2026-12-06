@@ -72,6 +72,6 @@ Milestone C — Other developers
 
 Milestone D — Mobile
 - [x] 13 Expo app: feed, watch, channel
-- [ ] 14 Mobile login, like, subscribe
+- [x] 14 Mobile login, like, subscribe
 
 Later: search, tags, comments, new-video emails, RSS, time-decayed ranking.

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import engine, get_session
 from app.main import app
 from app.models import Base
+from app.services import github
 
 
 @pytest.fixture
@@ -47,3 +48,25 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
         yield http
     app.dependency_overrides.clear()
+
+
+DANE = github.GitHubProfile(id=1001, login="dane", name="Dane", avatar_url="https://a.test/d.png")
+
+
+@pytest.fixture
+def github_says(monkeypatch):
+    """Replace the two GitHub calls; return a function that sets the profile."""
+    current = {"profile": DANE}
+
+    async def exchange_code(code: str) -> str:
+        if code != "good-code":
+            raise github.GitHubError("GitHub did not accept the sign-in code")
+        return "github-token"
+
+    async def fetch_profile(github_token: str) -> github.GitHubProfile:
+        assert github_token == "github-token"
+        return current["profile"]
+
+    monkeypatch.setattr(github, "exchange_code", exchange_code)
+    monkeypatch.setattr(github, "fetch_profile", fetch_profile)
+    return lambda profile: current.update(profile=profile)

@@ -4,6 +4,7 @@ from app.models.admin_action import AdminAction
 from app.models.base import Base
 from app.models.channel import Channel
 from app.models.like import Like
+from app.models.login_code import LoginCode
 from app.models.project import Project
 from app.models.subscription import Subscription
 from app.models.user import User
@@ -15,6 +16,7 @@ __all__ = [
     "Base",
     "Channel",
     "Like",
+    "LoginCode",
     "Project",
     "Subscription",
     "User",

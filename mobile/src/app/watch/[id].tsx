@@ -5,8 +5,10 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import YoutubePlayer from 'react-native-youtube-iframe'
 import type { Video } from '../../api/types'
 import { getVideo, recordView } from '../../api/videos'
+import LikeButton from '../../components/LikeButton'
 import { ErrorState, Loading } from '../../components/ScreenState'
-import { formatCount, formatViews } from '../../format'
+import SubscribeButton from '../../components/SubscribeButton'
+import { formatViews } from '../../format'
 import { colors } from '../../theme'
 
 /** One video: the player and what is known about the video. */
@@ -52,15 +54,16 @@ export default function Watch() {
       />
       <View style={styles.body}>
         <Text style={styles.title}>{video.title}</Text>
-        <Text style={styles.counts}>
-          {formatViews(video.view_count)} · {formatCount(video.like_count)}{' '}
-          {video.like_count === 1 ? 'like' : 'likes'}
-        </Text>
+        <View style={styles.countsRow}>
+          <Text style={styles.counts}>{formatViews(video.view_count)}</Text>
+          <LikeButton video={video} queryKey={['video', id]} />
+        </View>
 
         <View style={styles.source}>
           <Link href={`/c/${video.channel.slug}`} style={styles.channel}>
             {video.channel.name}
           </Link>
+          <SubscribeButton slug={video.channel.slug} />
           {video.project && (
             <Text style={styles.project}>
               <Link href={`/c/${video.channel.slug}/${video.project.slug}`} style={styles.link}>
@@ -81,13 +84,19 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   body: { padding: 16 },
   title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  counts: { marginTop: 6, fontSize: 14, color: colors.muted },
+  countsRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  counts: { fontSize: 14, color: colors.muted },
   source: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.muted,
-    gap: 6,
+    gap: 8,
   },
   channel: { fontSize: 16, fontWeight: '600', color: colors.text },
   project: { fontSize: 14, color: colors.muted },

@@ -207,6 +207,21 @@ from the API too.
   (https://www.linkedin.com/post-inspector/). LinkedIn remembers previews for about a week;
   the inspector refreshes them.
 
+## Sign-in from the phone app
+
+Nothing new to configure. The app signs in through the same GitHub OAuth App and callback as
+the website; afterwards the API sends the phone's browser back to the app at an address
+starting with `ireally://`, the app's own scheme, which is the only one allowed by default.
+
+Two cases would need a change:
+
+- **The app's scheme changes** (`scheme` in `mobile/app.json`): set
+  `MOBILE_REDIRECT_PREFIXES=<new-scheme>://` in `deploy/.env.prod` and deploy.
+- **Trying Expo Go against the live site**: Expo Go uses `exp://` addresses, which production
+  refuses. You can allow them for a test with `MOBILE_REDIRECT_PREFIXES=ireally://,exp://`,
+  but remove it again straight afterwards: while it is set, a crafted sign-in link could
+  deliver someone's sign-in to another person's Expo project.
+
 ## Part 2 — Day to day
 
 ### Deploy an update

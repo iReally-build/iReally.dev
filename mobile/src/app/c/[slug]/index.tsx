@@ -1,16 +1,17 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { Image, StyleSheet, Text, View } from 'react-native'
-import { getChannel, listChannelVideos } from '../../../api/channels'
+import { listChannelVideos } from '../../../api/channels'
 import PagedVideoList from '../../../components/PagedVideoList'
 import { ErrorState, Loading } from '../../../components/ScreenState'
-import { formatSubscribers } from '../../../format'
+import SubscribeButton from '../../../components/SubscribeButton'
+import { channelQueryOptions } from '../../../queryClient'
 import { colors } from '../../../theme'
 
 /** A channel: who it is, and its videos, newest first. */
 export default function Channel() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
-  const channelQuery = useQuery({ queryKey: ['channel', slug], queryFn: () => getChannel(slug) })
+  const channelQuery = useQuery(channelQueryOptions(slug))
   const videos = useInfiniteQuery({
     queryKey: ['channel', slug, 'videos'],
     queryFn: ({ pageParam }) => listChannelVideos(slug, pageParam),
@@ -36,8 +37,10 @@ export default function Channel() {
       )}
       <View style={styles.about}>
         <Text style={styles.name}>{channel.name}</Text>
-        <Text style={styles.subscribers}>{formatSubscribers(channel.subscriber_count)}</Text>
         {channel.bio && <Text style={styles.bio}>{channel.bio}</Text>}
+        <View style={styles.subscribe}>
+          <SubscribeButton slug={channel.slug} />
+        </View>
       </View>
     </View>
   )
@@ -58,6 +61,6 @@ const styles = StyleSheet.create({
   // flex: 1 lets long text wrap instead of running off the screen.
   about: { flex: 1 },
   name: { fontSize: 20, fontWeight: '700', color: colors.text },
-  subscribers: { marginTop: 2, fontSize: 13, color: colors.muted },
-  bio: { marginTop: 6, fontSize: 14, lineHeight: 20, color: colors.text },
+  subscribe: { marginTop: 10 },
+  bio: { marginTop: 4, fontSize: 14, lineHeight: 20, color: colors.text },
 })

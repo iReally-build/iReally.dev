@@ -9,27 +9,6 @@ from app.models import Channel, User, Video, VideoView
 from app.services import github, tokens
 from app.services.channels import create_channel
 
-DANE = github.GitHubProfile(id=1001, login="dane", name="Dane", avatar_url="https://a.test/d.png")
-
-
-@pytest.fixture
-def github_says(monkeypatch):
-    """Replace the two GitHub calls; return a function that sets the profile."""
-    current = {"profile": DANE}
-
-    async def exchange_code(code: str) -> str:
-        if code != "good-code":
-            raise github.GitHubError("GitHub did not accept the sign-in code")
-        return "github-token"
-
-    async def fetch_profile(github_token: str) -> github.GitHubProfile:
-        assert github_token == "github-token"
-        return current["profile"]
-
-    monkeypatch.setattr(github, "exchange_code", exchange_code)
-    monkeypatch.setattr(github, "fetch_profile", fetch_profile)
-    return lambda profile: current.update(profile=profile)
-
 
 async def sign_in(client, code="good-code"):
     """Walk the whole flow like a browser; return the callback response."""

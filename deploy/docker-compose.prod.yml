@@ -32,6 +32,9 @@ services:
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?set GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?set GITHUB_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      # App addresses a phone sign-in may return to. Leave the default
+      # unless you are testing with Expo Go (see docs/deploy.md).
+      MOBILE_REDIRECT_PREFIXES: ${MOBILE_REDIRECT_PREFIXES:-ireally://}
       # Where the API gets the website's index.html, to fill in page titles
       # and link-preview tags: Caddy's internal port (see Caddyfile).
       INDEX_HTML_URL: http://caddy:8080/index.html

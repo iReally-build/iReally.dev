@@ -1,5 +1,5 @@
 // Shapes of the API's JSON responses (see backend/app/schemas/).
-// Copied from web/src/api/types.ts: only what the app shows so far.
+// Copied from web/src/api/types.ts: only what the app uses.
 
 export type ChannelSummary = {
   slug: string
@@ -10,6 +10,8 @@ export type ChannelSummary = {
 export type Channel = ChannelSummary & {
   bio: string | null
   subscriber_count: number
+  /** Always false when nobody is signed in. */
+  subscribed_by_me: boolean
   created_at: string
 }
 
@@ -27,6 +29,8 @@ export type Video = {
   episode_number: number | null
   view_count: number
   like_count: number
+  /** Always false when nobody is signed in. */
+  liked_by_me: boolean
   published_at: string
   channel: ChannelSummary
   project: ProjectSummary | null
@@ -59,4 +63,21 @@ export type ViewResult = {
   view_count: number
   /** False when this viewer already counted in the last 24 hours. */
   counted: boolean
+}
+
+export type CurrentUser = {
+  id: number
+  username: string
+  display_name: string | null
+  avatar_url: string | null
+}
+
+export type LikeResult = {
+  like_count: number
+  liked: boolean
+}
+
+export type SubscriptionResult = {
+  subscriber_count: number
+  subscribed: boolean
 }
