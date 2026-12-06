@@ -1,0 +1,13 @@
+class ServiceError(Exception):
+    """A problem the caller can explain to a person (bad input, not a bug).
+
+    The CLI prints the message; later the API will turn these into 4xx responses.
+    """
+
+
+class NotFoundError(ServiceError):
+    pass
+
+
+class ConflictError(ServiceError):
+    pass

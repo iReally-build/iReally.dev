@@ -2,10 +2,13 @@
 -include .env
 export
 
-.PHONY: db api web test lint
+.PHONY: db migrate api web test lint
 
 db: ## start Postgres and wait until it accepts connections
 	docker compose up -d --wait db
+
+migrate: ## apply all database migrations (needs `make db`)
+	cd backend && uv run alembic upgrade head
 
 api: ## run the API with auto-reload on :8000
 	cd backend && uv run uvicorn app.main:app --reload --port 8000
